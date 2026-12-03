@@ -16,11 +16,11 @@ android_app {
     resource_dirs: ["src/main/res"],
     manifest: "src/main/AndroidManifest.xml",
 
-    init_rc: ["init.penguinos-updater.rc"],
+    init_rc: ["init.predatoros-updater.rc"],
 
     platform_apis: true,
     privileged: true,
-    privapp_allowlist: "org.penguinos.updater.xml",
+    privapp_allowlist: "org.predatoros.updater.xml",
     certificate: "platform",
     system_ext_specific: true,
 
@@ -91,14 +91,14 @@ android_app {
     },
 
     required: [
-        "default-permissions_org.penguinos.updater"
+        "default-permissions_org.predatoros.updater"
     ],
 }
 
 prebuilt_etc {
-    name: "default-permissions_org.penguinos.updater",
+    name: "default-permissions_org.predatoros.updater",
     system_ext_specific: true,
     sub_dir: "default-permissions",
-    src: "default-permissions_org.penguinos.updater.xml",
+    src: "default-permissions_org.predatoros.updater.xml",
     filename_from_src: true,
 }

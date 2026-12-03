@@ -27,7 +27,7 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "org.penguinos.updater"
+        applicationId = "org.predatoros.updater"
         minSdk = 34
         targetSdk = 34
         versionCode = 1
@@ -82,7 +82,7 @@ android {
             }
         }
     }
-    namespace = "org.penguinos.updater"
+    namespace = "org.predatoros.updater"
 }
 
 room {

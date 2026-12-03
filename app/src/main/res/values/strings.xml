@@ -4,7 +4,7 @@
      SPDX-License-Identifier: Apache-2.0
 -->
 <resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
-    <string name="app_name">PenguinOS Updater</string>
+    <string name="app_name">PredatorOS Updater</string>
 
     <!-- This is matched with system_update_settings_list_item_title
          from the Settings app. -->
@@ -14,11 +14,11 @@
 
     <!-- Directory where the update files will be downloaded and stored.
          WARNING: The application can and will delete any unknown file. -->
-    <string name="download_path" translatable="false">/data/penguinos_updates/</string>
+    <string name="download_path" translatable="false">/data/predatoros_updates/</string>
 
     <!-- Directory where the downloads will be exported to.
          The path is relative to the root of the external storage.-->
-    <string name="export_path" translatable="false">PenguinOS updates/</string>
+    <string name="export_path" translatable="false">PredatorOS updates/</string>
 
     <!--
         Optional placeholders replaced at runtime:
@@ -26,7 +26,7 @@
           {type} - Build type
           {incr} - Incremental version
     -->
-    <string name="updater_server_url" translatable="false">https://raw.githubusercontent.com/Project-PenguinOS/OTA/main/{device}.json</string>
+    <string name="updater_server_url" translatable="false">https://raw.githubusercontent.com/PredatorOS/OTA/main/{device}.json</string>
 
     <string name="verification_failed_notification">Verification failed</string>
     <string name="verifying_download_notification">Verifying update</string>
@@ -96,8 +96,8 @@
     <string name="menu_stream_updates_summary">Install updates while downloading. Disable to save update packages for export.</string>
     <string name="menu_delete_update">Delete</string>
     <string name="menu_export_update">Export update</string>
-    <string name="menu_changelog_url" translatable="false">https://github.com/Project-PenguinOS/OTA/blob/main/whatsnew/<xliff:g id="device_name">%1$s</xliff:g>.json</string>
-    <string name="menu_view_downloads">View on <xliff:g id="brand_name" example="PenguinOS">%1$s</xliff:g> Downloads</string>
+    <string name="menu_changelog_url" translatable="false">https://github.com/PredatorOS/OTA/blob/main/whatsnew/<xliff:g id="device_name">%1$s</xliff:g>.json</string>
+    <string name="menu_view_downloads">View on <xliff:g id="brand_name" example="PredatorOS">%1$s</xliff:g> Downloads</string>
     <string name="menu_metered_network_warning">Metered network warning</string>
     <string name="menu_metered_network_warning_summary">Warn before downloading over mobile data</string>
     <string name="menu_ab_perf_mode">Prioritize update process</string>
@@ -117,8 +117,8 @@
     <string name="header_android_version">Android <xliff:g id="version" example="16">%1$s</xliff:g></string>
 
     <!-- Banner -->
-    <string name="brand_name" translatable="false">PenguinOS</string>
-    <string name="header_build_version" translatable="false">PenguinOS <xliff:g id="version" example="23.2">%1$s</xliff:g></string>
+    <string name="brand_name" translatable="false">PredatorOS</string>
+    <string name="header_build_version" translatable="false">PredatorOS <xliff:g id="version" example="23.2">%1$s</xliff:g></string>
     <string name="build_date">Build date</string>
     <string name="security_update">Security update</string>
     <string name="show_changelog">Recent changes</string>
@@ -131,14 +131,14 @@
     <string name="updates_zero_state_title">No updates available</string>
     <string name="updates_zero_state_description">New builds for this device will appear here when available.</string>
 
-    <string name="list_build_version">PenguinOS <xliff:g id="version" example="14.1">%1$s</xliff:g></string>
-    <string name="list_build_version_date">PenguinOS <xliff:g id="version" example="14.1">%1$s</xliff:g> - <xliff:g id="date" example="July 11, 2017">%2$s</xliff:g></string>
+    <string name="list_build_version">PredatorOS <xliff:g id="version" example="14.1">%1$s</xliff:g></string>
+    <string name="list_build_version_date">PredatorOS <xliff:g id="version" example="14.1">%1$s</xliff:g> - <xliff:g id="date" example="July 11, 2017">%2$s</xliff:g></string>
     <string name="list_update_size">Update size: <xliff:g id="size" example="1.34 GB">%1$s</xliff:g></string>
     <string name="list_update_size_incremental">Update size: <xliff:g id="size" example="312 MB">%1$s</xliff:g> (incremental)</string>
     <string name="list_security_update">Security update: <xliff:g id="date" example="Jan 2026">%1$s</xliff:g></string>
     <string name="list_major_android_upgrade">Major Android upgrade</string>
     <string name="list_full_install">Full install: Safe to install over any previous build</string>
-    <string name="list_major_upgrade_recovery_install">Major <xliff:g id="brand_name" example="PenguinOS">%1$s</xliff:g> version upgrades must be installed manually. Refer to your device\'s guide to continue.</string>
+    <string name="list_major_upgrade_recovery_install">Major <xliff:g id="brand_name" example="PredatorOS">%1$s</xliff:g> version upgrades must be installed manually. Refer to your device\'s guide to continue.</string>
     <string name="list_downgrade_blocked">This build is older than the installed system and cannot be applied.</string>
     <string name="list_download_progress_newer"><xliff:g id="filesize_without_unit" example="12.2">%1$s</xliff:g> of <xliff:g id="filesize_without_unit" example="310 MB">%2$s</xliff:g></string>
     <string name="list_download_progress_eta_newer"><xliff:g id="filesize_without_unit" example="12.2">%1$s</xliff:g> of <xliff:g id="filesize_without_unit" example="310 MB">%2$s</xliff:g> (<xliff:g id="eta" example="3 minutes left">%3$s</xliff:g>)</string>

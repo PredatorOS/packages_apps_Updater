@@ -12,6 +12,7 @@ import org.predatoros.updater.R
 import org.predatoros.updater.controller.UpdaterController
 import org.predatoros.updater.data.Update
 import org.predatoros.updater.data.UpdateStatus
+import org.predatoros.updater.data.source.network.ReleasePackageOptions
 import org.predatoros.updater.deviceinfo.DeviceInfoUtils
 import org.predatoros.updater.updates.action.UpdateAction
 import org.predatoros.updater.updates.action.UpdateActionType
@@ -26,7 +27,11 @@ class UpdateItemStateMapper(
     private val streamUpdatesEnabled: Boolean,
 ) {
 
-    fun map(update: Update, networkState: NetworkState): UpdateItemState {
+    fun map(
+        update: Update,
+        networkState: NetworkState,
+        packageOptions: ReleasePackageOptions? = null,
+    ): UpdateItemState {
         val state = UpdateOperationState.from(updaterController, update)
         val canStreamUpdate = InstallUtils.canStreamUpdate(update, streamUpdatesEnabled)
 
@@ -165,8 +170,13 @@ class UpdateItemStateMapper(
             },
         )
 
+        val validOptions = packageOptions?.takeIf {
+            it.hasBoth && update.downloadId != Update.LOCAL_ID
+        }
+
         return UpdateItemState(
             downloadId = update.downloadId,
+            timestamp = update.timestamp,
             isLocal = state.isFullyDownloaded,
             buildDate = StringUtil.formatBuildDate(context, update.timestamp),
             buildVersion = context.getString(
@@ -176,6 +186,13 @@ class UpdateItemStateMapper(
             status = state.titleRes?.let { context.getString(it) } ?: "",
             fileSize = Formatter.formatShortFileSize(context, update.fileSize),
             isIncremental = update.isIncremental,
+            isBusy = state.isBusy || state.isFullyDownloaded,
+            patchSizeLabel = validOptions?.incrementalSize?.let {
+                Formatter.formatShortFileSize(context, it)
+            },
+            fullSizeLabel = validOptions?.fullSize?.let {
+                Formatter.formatShortFileSize(context, it)
+            },
             androidUpdateInfo = when {
                 update.osSdkLevel > DeviceInfoUtils.sdkLevel ->
                     context.getString(R.string.list_major_android_upgrade)
@@ -186,13 +203,17 @@ class UpdateItemStateMapper(
                     )
                 else -> ""
             },
-            securityUpdate = update.osPatchLevel?.let {
-                StringUtil.formatSecurityPatch(context, it)
+            securityUpdate = update.osPatchLevel?.takeIf { it.isNotBlank() }?.let { raw ->
+                runCatching { StringUtil.formatSecurityPatch(context, raw) }.getOrDefault(raw)
             } ?: "",
             installNote = when (state.installBlockedReason) {
                 InstallUtils.BlockedReason.DOWNGRADE -> R.string.list_downgrade_blocked
                 InstallUtils.BlockedReason.VERSION_UNSUPPORTED -> R.string.list_major_upgrade_recovery_install
-                InstallUtils.BlockedReason.NONE -> R.string.list_full_install
+                InstallUtils.BlockedReason.NONE -> if (update.isIncremental) {
+                    R.string.list_incremental_install
+                } else {
+                    R.string.list_full_install
+                }
             },
             progress = progress,
             actions = actions,

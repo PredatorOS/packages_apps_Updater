@@ -203,6 +203,7 @@ public class UpdatesActivity extends UpdatesScaffoldActivity implements UpdateIm
         }
 
         controller.setUpdatesAvailableOnline(onlineUpdateIds, true);
+        notifyControllerStateChanged();
     }
 
     private void handleDownloadStatusChange(String downloadId) {

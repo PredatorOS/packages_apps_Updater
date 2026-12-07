@@ -5,17 +5,17 @@
 -->
 <resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
     <!-- Base background of the header card. -->
-    <color name="brand_primary">#C8783E</color>
+    <color name="brand_primary">#1C2533</color>
 
     <!-- Tiled pattern overlay color for the header card. -->
-    <color name="brand_pattern">#D99A5C</color>
+    <color name="brand_pattern">#2B3B52</color>
 
-    <!-- Content color on the header (text, icons, mark). Always white on teal. -->
+    <!-- Content color on the header (text, icons, mark). -->
     <color name="on_brand_surface">#FFFFFF</color>
 
     <!-- Sheen gradient color -->
-    <color name="brand_sheen">#E8B25A</color>
+    <color name="brand_sheen">#5B8DEF</color>
 
     <!-- URL template for opening the device-specific downloads page from the update menu. -->
-    <string name="menu_downloads_url" translatable="false">https://download.lineageos.org/devices/<xliff:g id="device_name">%1$s</xliff:g>/builds</string>
+    <string name="menu_downloads_url" translatable="false">https://sourceforge.net/projects/predatoros/files/<xliff:g id="device_name">%1$s</xliff:g>/</string>
 </resources>

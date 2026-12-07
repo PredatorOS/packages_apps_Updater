@@ -14,12 +14,15 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.distinctUntilChangedBy
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.predatoros.updater.data.Update
+import org.predatoros.updater.data.source.network.ReleasePackageOptions
 import org.predatoros.updater.updatescheck.UpdatesCheckModel
 import org.predatoros.updater.updatescheck.UpdatesCheckState
 
@@ -30,6 +33,8 @@ class UpdatesViewModel(
 ) : AndroidViewModel(application) {
     data class UiState(
         val updates: List<Update> = emptyList(),
+        val releaseOptions: Map<Long, ReleasePackageOptions> = emptyMap(),
+        val preferFullOta: Boolean = false,
         val isCheckingForUpdates: Boolean = false,
         val isOnline: Boolean = true,
         val lastCheckedTimestamp: Long = 0L,
@@ -54,9 +59,14 @@ class UpdatesViewModel(
     private val updaterApplication = getApplication<UpdaterApplication>()
     private val repository = updaterApplication.updatesRepository
     private val appStateRepository = updaterApplication.appStateRepository
+    private val userPreferencesRepository = updaterApplication.userPreferencesRepository
     private val networkMonitor = updaterApplication.networkMonitor
 
     init {
+        viewModelScope.launch {
+            repository.pruneInstalledUpdates()
+        }
+
         viewModelScope.launch {
             appStateRepository.lastCheckedTimestampFlow.collect { ts ->
                 _uiState.update { it.copy(lastCheckedTimestamp = ts) }
@@ -70,6 +80,28 @@ class UpdatesViewModel(
         }
 
         viewModelScope.launch {
+            repository.releasePackageOptions.collect { options ->
+                _uiState.update { it.copy(releaseOptions = options) }
+            }
+        }
+
+        viewModelScope.launch {
+            userPreferencesRepository.preferFullOtaFlow
+                .distinctUntilChanged()
+                .onEach { preferFull ->
+                    _uiState.update { it.copy(preferFullOta = preferFull) }
+                }
+                .drop(1)
+                .collect { preferFull ->
+                    try {
+                        repository.reapplyPackagePreference(preferFull)
+                    } catch (e: Exception) {
+                        Log.e(TAG, "Failed to reapply package preference", e)
+                    }
+                }
+        }
+
+        viewModelScope.launch {
             networkMonitor.networkState
                 .distinctUntilChangedBy { it.isOnline }
                 .onEach { networkState ->
@@ -77,6 +109,12 @@ class UpdatesViewModel(
                 }
                 .filter { it.isOnline }
                 .collect { fetchUpdates() }
+        }
+    }
+
+    fun setPreferFullOta(preferFull: Boolean) {
+        viewModelScope.launch {
+            userPreferencesRepository.setPreferFullOta(preferFull)
         }
     }
 

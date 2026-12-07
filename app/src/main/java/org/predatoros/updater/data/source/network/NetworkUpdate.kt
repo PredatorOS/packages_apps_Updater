@@ -63,27 +63,57 @@ private fun String.parsePackageFileRanges() =
         )
     }
 
-/**
- * Picks the package for the running build: an incremental package whose source matches
- * [currentIncremental], or else the full package. Returns null when neither applies.
- * Incremental packages listed in [blockedIds] (by sha256) are skipped.
- */
-fun NetworkUpdate.selectFile(
+data class ReleasePackageOptions(
+    val timestamp: Long,
+    val incrementalSize: Long?,
+    val fullSize: Long?,
+) {
+    val hasBoth: Boolean get() = incrementalSize != null && fullSize != null
+}
+
+fun NetworkUpdate.releasePackageOptions(
     currentIncremental: String,
     blockedIds: Set<String> = emptySet(),
-): NetworkUpdateFile? {
+): ReleasePackageOptions {
     val incremental = files.firstOrNull {
         it.incrementalFrom != null && currentIncremental.isNotEmpty() &&
             it.incrementalFrom == currentIncremental && it.sha256 !in blockedIds
     }
-    return incremental ?: files.firstOrNull { it.incrementalFrom == null }
+    val full = files.firstOrNull { it.incrementalFrom == null }
+    return ReleasePackageOptions(
+        timestamp = datetime,
+        incrementalSize = incremental?.size,
+        fullSize = full?.size,
+    )
+}
+
+/**
+ * Picks the package for the running build: an incremental package whose source matches
+ * [currentIncremental] (unless [preferFull] is true), or else the full package. Returns null
+ * when neither applies. Incremental packages listed in [blockedIds] (by sha256) are skipped.
+ */
+fun NetworkUpdate.selectFile(
+    currentIncremental: String,
+    blockedIds: Set<String> = emptySet(),
+    preferFull: Boolean = false,
+): NetworkUpdateFile? {
+    val full = files.firstOrNull { it.incrementalFrom == null }
+    if (preferFull && full != null) {
+        return full
+    }
+    val incremental = files.firstOrNull {
+        it.incrementalFrom != null && currentIncremental.isNotEmpty() &&
+            it.incrementalFrom == currentIncremental && it.sha256 !in blockedIds
+    }
+    return incremental ?: full
 }
 
 fun NetworkUpdate.toUpdate(
     currentIncremental: String,
     blockedIds: Set<String> = emptySet(),
+    preferFull: Boolean = false,
 ): Update? {
-    val file = selectFile(currentIncremental, blockedIds) ?: return null
+    val file = selectFile(currentIncremental, blockedIds, preferFull) ?: return null
     val packageFileRanges = file.otaPropertyFiles?.parsePackageFileRanges().orEmpty()
     val payloadMetadataRange = packageFileRanges[Constants.AB_PAYLOAD_METADATA_PATH]
     val payloadRange = packageFileRanges[Constants.AB_PAYLOAD_BIN_PATH]

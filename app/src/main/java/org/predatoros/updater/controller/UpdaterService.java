@@ -556,20 +556,15 @@ public class UpdaterService extends Service {
             return;
         }
 
-        Update update = mUpdaterController.getUpdate(downloadId);
-        if (update == null) {
-            Log.w(TAG, "Update not found during post-reboot cleanup: " + downloadId);
-            return;
-        }
-
         Log.d(TAG, "Post-reboot cleanup for: " + downloadId);
 
+        Update update = mUpdaterController.getUpdate(downloadId);
         boolean deleteUpdate = mUserPreferencesRepository.getAutoDeleteBlocking();
-
-        // Always delete local updates
         boolean isLocal = Update.LOCAL_ID.equals(downloadId);
-        if (deleteUpdate || isLocal) {
-            mUpdaterController.deleteUpdate(downloadId);
+        boolean hasNoLocalFile = update == null || update.getFile() == null;
+
+        if (deleteUpdate || isLocal || hasNoLocalFile) {
+            mUpdaterController.removeInstalledUpdate(downloadId);
         }
     }
 }

@@ -1,5 +1,6 @@
 /*
  * SPDX-FileCopyrightText: The LineageOS Project
+ * SPDX-FileCopyrightText: The PredatorOS Project
  * SPDX-License-Identifier: Apache-2.0
  */
 
@@ -12,7 +13,6 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.background
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -49,7 +49,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
@@ -57,6 +56,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import com.android.settingslib.spa.framework.compose.LocalNavController
@@ -66,10 +66,12 @@ import com.android.settingslib.spa.widget.scaffold.MoreOptionsAction
 import org.predatoros.updater.controller.UpdaterController
 import org.predatoros.updater.data.Update
 import org.predatoros.updater.data.UpdateStatus
+import org.predatoros.updater.data.source.network.ReleasePackageOptions
 import org.predatoros.updater.deviceinfo.DeviceInfoBanner
 import org.predatoros.updater.deviceinfo.DeviceInfoUtils
 import org.predatoros.updater.preferences.PreferencesActivity
 import org.predatoros.updater.ui.InstallProgressScreen
+import org.predatoros.updater.ui.predatorBackdropBrush
 import org.predatoros.updater.updates.UpdateList
 import org.predatoros.updater.updates.action.AlertDialogState
 import org.predatoros.updater.updates.action.UpdateActionDialog
@@ -78,8 +80,6 @@ import org.predatoros.updater.updates.state.UpdateItemStateMapper
 import org.predatoros.updater.updatescheck.UpdatesCheck
 import org.predatoros.updater.updatescheck.UpdatesCheckModel
 import org.predatoros.updater.updatescheck.rememberUpdatesCheckUiState
-
-private val AuroraAccent = Color(0xFFC8783E)
 
 abstract class UpdatesScaffoldActivity : ComponentActivity() {
     private val viewModel by viewModels<UpdatesViewModel>()
@@ -102,15 +102,6 @@ abstract class UpdatesScaffoldActivity : ComponentActivity() {
 
             CompositionLocalProvider(LocalNavController provides navController) {
                 SettingsTheme {
-                    val auroraScheme = MaterialTheme.colorScheme.copy(
-                        primary = AuroraAccent,
-                        onPrimary = Color.White,
-                        secondary = AuroraAccent,
-                        onSecondary = Color.White,
-                        tertiary = AuroraAccent,
-                        onTertiary = Color.White,
-                    )
-                    MaterialTheme(colorScheme = auroraScheme) {
                     val uiState by viewModel.uiState.collectAsState()
                     UpdatesScaffoldContent(
                         uiState = uiState,
@@ -126,9 +117,11 @@ abstract class UpdatesScaffoldActivity : ComponentActivity() {
                                 )
                             )
                         },
+                        onSelectPackageMode = { preferFull ->
+                            viewModel.setPreferFullOta(preferFull)
+                        },
                         onControllerStateChanged = { notifyControllerStateChanged() },
                     )
-                    }
                 }
             }
         }
@@ -157,6 +150,7 @@ private fun UpdatesScaffoldContent(
     onRefreshClick: () -> Unit,
     onLocalUpdateClick: () -> Unit,
     onPreferencesClick: () -> Unit,
+    onSelectPackageMode: (preferFull: Boolean) -> Unit,
     onControllerStateChanged: () -> Unit,
 ) {
     val title = getTitleForUpdateStatus(uiState.updates)
@@ -166,7 +160,7 @@ private fun UpdatesScaffoldContent(
         uiState.updates.firstNotNullOfOrNull { update ->
             controller.getUpdate(update.downloadId)?.takeIf {
                 it.status == UpdateStatus.INSTALLING ||
-                        it.status == UpdateStatus.INSTALLATION_SUSPENDED
+                    it.status == UpdateStatus.INSTALLATION_SUSPENDED
             }
         }
     }
@@ -194,14 +188,19 @@ private fun UpdatesScaffoldContent(
 
     LaunchedEffect(title) { activity.title = title }
 
-    Box(modifier = Modifier.fillMaxSize().background(auroraBackgroundBrush())) {
+    Box(modifier = Modifier.fillMaxSize().background(predatorBackdropBrush())) {
         Scaffold(
             modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
             containerColor = Color.Transparent,
             contentWindowInsets = WindowInsets.safeDrawing,
             topBar = {
                 LargeTopAppBar(
-                    title = { Text(title) },
+                    title = {
+                        Text(
+                            text = title,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    },
                     navigationIcon = {
                         IconButton(onClick = { activity.finish() }) {
                             Icon(
@@ -218,7 +217,7 @@ private fun UpdatesScaffoldContent(
                     },
                     colors = TopAppBarDefaults.largeTopAppBarColors(
                         containerColor = Color.Transparent,
-                        scrolledContainerColor = Color.Transparent,
+                        scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
                     ),
                     scrollBehavior = scrollBehavior,
                 )
@@ -229,40 +228,30 @@ private fun UpdatesScaffoldContent(
                     paddingValues = paddingValues,
                     updatesCheckModel = uiState.updatesCheckModel,
                     updates = uiState.updates,
+                    releaseOptions = uiState.releaseOptions,
                     updaterController = updaterController,
                     controllerStateVersion = controllerStateVersion,
                     showDialog = { actionDialogState.value = it },
                     onControllerStateChanged = onControllerStateChanged,
                     onRefreshClick = onRefreshClick,
-                    onLocalUpdateClick = onLocalUpdateClick,
-                    onPreferencesClick = onPreferencesClick,
+                    onSelectPackageMode = onSelectPackageMode,
                 )
             } else {
                 UpdatesScaffold(
                     paddingValues = paddingValues,
                     updatesCheckModel = uiState.updatesCheckModel,
                     updates = uiState.updates,
+                    releaseOptions = uiState.releaseOptions,
                     updaterController = updaterController,
                     controllerStateVersion = controllerStateVersion,
                     showDialog = { actionDialogState.value = it },
                     onControllerStateChanged = onControllerStateChanged,
                     onRefreshClick = onRefreshClick,
-                    onLocalUpdateClick = onLocalUpdateClick,
-                    onPreferencesClick = onPreferencesClick,
+                    onSelectPackageMode = onSelectPackageMode,
                 )
             }
         }
     }
-}
-
-@Composable
-private fun auroraBackgroundBrush(): Brush {
-    val colors = if (isSystemInDarkTheme()) {
-        listOf(Color(0xFF3A2E57), Color(0xFF7A4F5C), Color(0xFFC98A4F), Color(0xFFE8B25A))
-    } else {
-        listOf(Color(0xFFFFF8EF), Color(0xFFFDE7CF), Color(0xFFF7CFA0), Color(0xFFF0B673))
-    }
-    return Brush.verticalGradient(colors)
 }
 
 @Composable
@@ -290,13 +279,13 @@ private fun WideUpdatesScaffold(
     paddingValues: PaddingValues,
     updatesCheckModel: UpdatesCheckModel,
     updates: List<Update>,
+    releaseOptions: Map<Long, ReleasePackageOptions>,
     updaterController: UpdaterController?,
     controllerStateVersion: Int,
     showDialog: (AlertDialogState) -> Unit,
     onControllerStateChanged: () -> Unit,
     onRefreshClick: () -> Unit,
-    onLocalUpdateClick: () -> Unit,
-    onPreferencesClick: () -> Unit,
+    onSelectPackageMode: (preferFull: Boolean) -> Unit,
 ) {
     val layoutDirection = LocalLayoutDirection.current
     val updatesCheckUiState = rememberUpdatesCheckUiState(updatesCheckModel.state)
@@ -309,7 +298,7 @@ private fun WideUpdatesScaffold(
                 start = paddingValues.calculateStartPadding(layoutDirection),
                 end = paddingValues.calculateEndPadding(layoutDirection),
                 bottom = paddingValues.calculateBottomPadding(),
-            )
+            ),
     ) {
         DeviceInfoBanner(
             modifier = Modifier
@@ -324,11 +313,13 @@ private fun WideUpdatesScaffold(
         ) {
             UpdateListSection(
                 updates = updates,
+                releaseOptions = releaseOptions,
                 updaterController = updaterController,
                 controllerStateVersion = controllerStateVersion,
                 isUpdatesCheckStatusVisible = updatesCheckUiState.isStatusVisible,
                 showDialog = showDialog,
                 onControllerStateChanged = onControllerStateChanged,
+                onSelectPackageMode = onSelectPackageMode,
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
@@ -348,20 +339,20 @@ private fun UpdatesScaffold(
     paddingValues: PaddingValues,
     updatesCheckModel: UpdatesCheckModel,
     updates: List<Update>,
+    releaseOptions: Map<Long, ReleasePackageOptions>,
     updaterController: UpdaterController?,
     controllerStateVersion: Int,
     showDialog: (AlertDialogState) -> Unit,
     onControllerStateChanged: () -> Unit,
     onRefreshClick: () -> Unit,
-    onLocalUpdateClick: () -> Unit,
-    onPreferencesClick: () -> Unit,
+    onSelectPackageMode: (preferFull: Boolean) -> Unit,
 ) {
     val updatesCheckUiState = rememberUpdatesCheckUiState(updatesCheckModel.state)
 
     Column(
         Modifier
             .fillMaxSize()
-            .padding(paddingValues)
+            .padding(paddingValues),
     ) {
         // At least a screen tall, so the list below the banner can centre its empty state.
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
@@ -369,16 +360,18 @@ private fun UpdatesScaffold(
                 Modifier
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
-                    .heightIn(min = maxHeight)
+                    .heightIn(min = maxHeight),
             ) {
                 DeviceInfoBanner()
                 UpdateListSection(
                     updates = updates,
+                    releaseOptions = releaseOptions,
                     updaterController = updaterController,
                     controllerStateVersion = controllerStateVersion,
                     isUpdatesCheckStatusVisible = updatesCheckUiState.isStatusVisible,
                     showDialog = showDialog,
                     onControllerStateChanged = onControllerStateChanged,
+                    onSelectPackageMode = onSelectPackageMode,
                     modifier = Modifier.weight(1f).fillMaxWidth(),
                 )
             }
@@ -394,11 +387,13 @@ private fun UpdatesScaffold(
 @Composable
 private fun UpdateListSection(
     updates: List<Update>,
+    releaseOptions: Map<Long, ReleasePackageOptions>,
     updaterController: UpdaterController?,
     controllerStateVersion: Int,
     isUpdatesCheckStatusVisible: Boolean,
     showDialog: (AlertDialogState) -> Unit,
     onControllerStateChanged: () -> Unit,
+    onSelectPackageMode: (preferFull: Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -416,6 +411,7 @@ private fun UpdateListSection(
 
     val updateItems = remember(
         updates,
+        releaseOptions,
         updaterController,
         networkState,
         streamUpdatesEnabled,
@@ -423,10 +419,9 @@ private fun UpdateListSection(
     ) {
         val controller = updaterController ?: return@remember emptyList()
         val mapper = UpdateItemStateMapper(context, controller, streamUpdatesEnabled)
-        updates.mapNotNull { update ->
-            controller.getUpdate(update.downloadId)?.let {
-                mapper.map(it, networkState)
-            }
+        updates.map { update ->
+            val resolved = controller.getUpdate(update.downloadId) ?: update
+            mapper.map(resolved, networkState, releaseOptions[resolved.timestamp])
         }
     }
 
@@ -450,6 +445,7 @@ private fun UpdateListSection(
             actionHandler?.perform(action, update)
             onControllerStateChanged()
         },
+        onSelectPackageMode = onSelectPackageMode,
         modifier = modifier,
     )
 }
@@ -473,7 +469,7 @@ private fun getTitleForUpdateStatus(updates: List<Update>): String = when {
 
     updates.any {
         it.status == UpdateStatus.INSTALLING ||
-                it.status == UpdateStatus.INSTALLATION_SUSPENDED
+            it.status == UpdateStatus.INSTALLATION_SUSPENDED
     } -> stringResource(R.string.installing_update)
 
     else -> stringResource(R.string.display_name)

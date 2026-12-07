@@ -38,6 +38,7 @@ private object UserPreferencesKeys {
     val CHECK_INTERVAL = stringPreferencesKey("check_interval")
     val METERED_NETWORK_WARNING = booleanPreferencesKey("metered_network_warning")
     val PERIODIC_CHECK_ENABLED = booleanPreferencesKey("periodic_check_enabled")
+    val PREFER_FULL_OTA = booleanPreferencesKey("prefer_full_ota")
     val STREAM_UPDATES = booleanPreferencesKey("stream_updates")
 }
 
@@ -122,6 +123,16 @@ class UserPreferencesRepository(context: Context) {
 
     suspend fun setStreamUpdates(value: Boolean) {
         userPreferences.edit { it[UserPreferencesKeys.STREAM_UPDATES] = value }
+    }
+
+    val preferFullOtaFlow: Flow<Boolean> = userPreferencesFlow.map { preferences ->
+        preferences[UserPreferencesKeys.PREFER_FULL_OTA] ?: false
+    }
+
+    suspend fun getPreferFullOta(): Boolean = preferFullOtaFlow.first()
+
+    suspend fun setPreferFullOta(value: Boolean) {
+        userPreferences.edit { it[UserPreferencesKeys.PREFER_FULL_OTA] = value }
     }
 
     fun getRecoveryUpdateEnabled(): Boolean = DeviceInfoUtils.isRecoveryUpdateEnabled

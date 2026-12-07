@@ -9,11 +9,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Pause
 import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledIconButton
@@ -26,6 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
 import com.android.settingslib.spa.debug.UiModePreviews
 import com.android.settingslib.spa.framework.theme.SettingsDimension
 import com.android.settingslib.spa.framework.theme.SettingsSpace
@@ -38,16 +39,26 @@ import com.android.settingslib.spa.widget.scaffold.MoreOptionsScope
 fun ActionBar(
     buttons: List<ActionBarButton>,
     menuContent: (@Composable MoreOptionsScope.() -> Unit)? = null,
+    modifier: Modifier = Modifier,
 ) {
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(SettingsDimension.buttonPadding),
+        modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(SettingsSpace.extraSmall2),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         buttons.forEach { button ->
             when (button) {
+                is ActionBarButton.Primary -> Button(
+                    onClick = button.onClick,
+                    shapes = ButtonDefaults.shapes(),
+                    enabled = button.enabled,
+                ) {
+                    Text(
+                        text = button.text,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+
                 is ActionBarButton.Tonal -> FilledTonalButton(
                     onClick = button.onClick,
                     shapes = ButtonDefaults.shapes(),
@@ -75,7 +86,6 @@ fun ActionBar(
                         modifier = Modifier.size(SettingsDimension.itemIconSize),
                     )
                 }
-
             }
         }
 
@@ -89,6 +99,12 @@ fun ActionBar(
 sealed interface ActionBarButton {
     val enabled: Boolean
     val onClick: () -> Unit
+
+    data class Primary(
+        val text: String,
+        override val enabled: Boolean = true,
+        override val onClick: () -> Unit,
+    ) : ActionBarButton
 
     data class Tonal(
         val text: String,

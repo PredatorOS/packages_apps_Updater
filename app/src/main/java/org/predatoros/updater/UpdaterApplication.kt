@@ -41,6 +41,7 @@ class UpdaterApplication : Application() {
             notificationHelper = notificationHelper,
             networkDataSource = networkDataSource,
             localDataSource = localDataSource,
+            preferFullOta = { userPreferencesRepository.getPreferFullOta() },
             blockedIncrementalIds = { IncrementalBlocklist.get(applicationContext) },
         )
     }

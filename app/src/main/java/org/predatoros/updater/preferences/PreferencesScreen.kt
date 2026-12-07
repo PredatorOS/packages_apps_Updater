@@ -63,6 +63,7 @@ private fun PreferencesContent(
         true
     )
     val periodicCheckEnabled by repository.periodicCheckEnabledFlow.collectAsStateWithLifecycle(true)
+    val preferFullOta by repository.preferFullOtaFlow.collectAsStateWithLifecycle(false)
     var recoveryUpdateEnabled by remember { mutableStateOf(repository.getRecoveryUpdateEnabled()) }
 
     val autoUpdatesCheckSummary = stringResource(R.string.menu_auto_updates_check_summary)
@@ -75,6 +76,11 @@ private fun PreferencesContent(
     val selectedCheckInterval = remember(checkInterval) {
         object : IntState {
             override val intValue = checkInterval.ordinal
+        }
+    }
+    val selectedPackageType = remember(preferFullOta) {
+        object : IntState {
+            override val intValue = if (preferFullOta) 1 else 0
         }
     }
 
@@ -114,6 +120,24 @@ private fun PreferencesContent(
     }
 
     Category(title = stringResource(R.string.pref_category_download_install)) {
+        ListPreference(object : ListPreferenceModel {
+            override val title = stringResource(R.string.menu_package_type)
+            override val options = listOf(
+                ListPreferenceOption(
+                    id = 0,
+                    text = stringResource(R.string.package_type_patch),
+                ),
+                ListPreferenceOption(
+                    id = 1,
+                    text = stringResource(R.string.package_type_full),
+                ),
+            )
+            override val selectedId = selectedPackageType
+            override val onIdSelected: (Int) -> Unit = { id ->
+                coroutineScope.launch { repository.setPreferFullOta(id == 1) }
+            }
+        })
+
         if (isABDevice) {
             SwitchPreference(object : SwitchPreferenceModel {
                 override val title = stringResource(R.string.menu_stream_updates)

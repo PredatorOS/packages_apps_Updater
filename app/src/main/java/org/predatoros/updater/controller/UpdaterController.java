@@ -536,6 +536,21 @@ public class UpdaterController {
         }
     }
 
+    public void removeInstalledUpdate(String downloadId) {
+        Log.d(TAG, "Removing installed update: " + downloadId);
+        DownloadEntry entry = mDownloads.remove(downloadId);
+        File file = entry != null ? entry.mUpdate.getFile() : null;
+        new Thread(() -> {
+            if (file != null && file.exists() && !file.delete()) {
+                Log.e(TAG, "Could not delete " + file.getAbsolutePath());
+            }
+            mUpdatesLocalDataSource.removeUpdate(downloadId);
+        }).start();
+        if (entry != null) {
+            notifyUpdateDelete(downloadId);
+        }
+    }
+
     public void cancelDownload(String downloadId) {
         Log.d(TAG, "Cancelling download: " + downloadId);
         DownloadEntry entry = mDownloads.get(downloadId);

@@ -1,5 +1,6 @@
 /*
  * SPDX-FileCopyrightText: The LineageOS Project
+ * SPDX-FileCopyrightText: The PredatorOS Project
  * SPDX-License-Identifier: Apache-2.0
  */
 
@@ -10,14 +11,24 @@ import android.os.SystemClock
 import android.text.format.DateFormat
 import android.text.format.DateUtils
 import androidx.annotation.StringRes
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.WifiOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -29,19 +40,20 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.android.settingslib.spa.framework.theme.SettingsDimension
 import kotlinx.coroutines.delay
 import org.predatoros.updater.R
+import org.predatoros.updater.ui.PredatorPillShape
 import java.util.Date
 
-private const val MIN_CHECKING_DURATION_MILLIS = 2_000L
+private const val MIN_CHECKING_DURATION_MILLIS = 1_500L
+private val PillButtonMinHeight = 52.dp
 
 sealed interface UpdatesCheckState {
     data object Idle : UpdatesCheckState
@@ -76,30 +88,42 @@ fun UpdatesCheck(
 ) {
     val context = LocalContext.current
     val lastCheckedText = remember(model.lastCheckedTimestamp) {
-        formatLastCheckedText(context, model.lastCheckedTimestamp)
+        if (model.lastCheckedTimestamp > 0L) {
+            formatLastCheckedText(context, model.lastCheckedTimestamp)
+        } else {
+            ""
+        }
     }
 
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(SettingsDimension.itemPadding),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(SettingsDimension.itemPaddingVertical),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         when (uiState.displayedState) {
             UpdatesCheckState.Idle -> Unit
-            UpdatesCheckState.Checking -> StatusMessage(R.string.checking_for_updates)
-            UpdatesCheckState.NoInternet -> StatusMessage(R.string.check_your_internet_connection)
-            UpdatesCheckState.Error -> StatusMessage(R.string.updates_check_failed)
+            UpdatesCheckState.Checking -> CheckingStatusPill()
+            UpdatesCheckState.NoInternet -> ErrorStatusPill(
+                icon = Icons.Rounded.WifiOff,
+                textResId = R.string.check_your_internet_connection,
+            )
+            UpdatesCheckState.Error -> ErrorStatusPill(
+                icon = Icons.Rounded.ErrorOutline,
+                textResId = R.string.updates_check_failed,
+            )
         }
 
-        Text(
-            text = lastCheckedText,
-            modifier = Modifier.fillMaxWidth(),
-            color = Color.White,
-            style = MaterialTheme.typography.bodyMedium,
-            textAlign = TextAlign.Center,
-        )
+        if (lastCheckedText.isNotEmpty()) {
+            Text(
+                text = lastCheckedText,
+                modifier = Modifier.fillMaxWidth(),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall,
+                textAlign = TextAlign.Center,
+            )
+        }
 
         if (model.canCheckForUpdates && uiState.displayedState !is UpdatesCheckState.Checking) {
             CheckForUpdatesButton(onClick = onCheckClick)
@@ -107,43 +131,90 @@ fun UpdatesCheck(
     }
 }
 
-// Matches the setup wizard's primary pill button (bg_pill_primary): solid Aurora accent,
-// fully rounded, 56dp tall, white bold 16sp label.
-private val PillButtonMinHeight = 56.dp
+@Composable
+private fun CheckingStatusPill() {
+    val colorScheme = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .clip(PredatorPillShape)
+            .background(colorScheme.secondaryContainer)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        CircularProgressIndicator(
+            modifier = Modifier.size(16.dp),
+            strokeWidth = 2.dp,
+            color = colorScheme.onSecondaryContainer,
+        )
+        Text(
+            text = stringResource(R.string.checking_for_updates),
+            color = colorScheme.onSecondaryContainer,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Medium,
+        )
+    }
+}
+
+@Composable
+private fun ErrorStatusPill(
+    icon: ImageVector,
+    @StringRes textResId: Int,
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .clip(PredatorPillShape)
+            .background(colorScheme.errorContainer)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            modifier = Modifier.size(18.dp),
+            tint = colorScheme.onErrorContainer,
+        )
+        Text(
+            text = stringResource(textResId),
+            color = colorScheme.onErrorContainer,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Medium,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
 
 @Composable
 private fun CheckForUpdatesButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val colorScheme = MaterialTheme.colorScheme
     Button(
         onClick = onClick,
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = PillButtonMinHeight),
-        shape = RoundedCornerShape(percent = 50),
+        shape = PredatorPillShape,
         colors = ButtonDefaults.buttonColors(
-            containerColor = MaterialTheme.colorScheme.primary,
-            contentColor = Color.White,
+            containerColor = colorScheme.primary,
+            contentColor = colorScheme.onPrimary,
         ),
     ) {
+        Icon(
+            imageVector = Icons.Rounded.Refresh,
+            contentDescription = null,
+            modifier = Modifier.size(18.dp),
+        )
+        Spacer(Modifier.width(8.dp))
         Text(
             text = stringResource(R.string.check_for_updates),
-            fontSize = 16.sp,
-            fontWeight = FontWeight.Bold,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold,
         )
     }
-}
-
-/** Text-only status message (checking / error / no-internet), white for contrast on the gradient. */
-@Composable
-private fun StatusMessage(@StringRes textResId: Int) {
-    Text(
-        text = stringResource(textResId),
-        color = Color.White,
-        style = MaterialTheme.typography.bodyMedium,
-        textAlign = TextAlign.Center,
-    )
 }
 
 /**
@@ -202,8 +273,8 @@ private fun formatLastCheckedText(
         context,
         timestampMillis,
         DateUtils.FORMAT_SHOW_DATE or
-                DateUtils.FORMAT_ABBREV_MONTH or
-                DateUtils.FORMAT_NO_YEAR,
+            DateUtils.FORMAT_ABBREV_MONTH or
+            DateUtils.FORMAT_NO_YEAR,
     )
 
     return context.getString(R.string.header_last_updates_check, date, time)

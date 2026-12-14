@@ -18,6 +18,7 @@ import org.predatoros.updater.data.source.local.UpdatesLocalDataSource
 import org.predatoros.updater.data.source.network.UpdatesNetworkDataSource
 import org.predatoros.updater.misc.IncrementalBlocklist
 import org.predatoros.updater.notifications.NotificationHelper
+import org.predatoros.updater.updatescheck.UpdatesCheckWorker
 import org.predatoros.updater.util.BatteryMonitor
 import org.predatoros.updater.util.NetworkMonitor
 
@@ -49,6 +50,7 @@ class UpdaterApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         notificationHelper.setUpNotificationChannels()
+        UpdatesCheckWorker.schedulePeriodicCheck(this)
         SpaEnvironmentFactory.reset(object : SpaEnvironment(applicationContext) {
             override val pageProviderRepository = lazy {
                 SettingsPageProviderRepository(emptyList())

@@ -74,7 +74,7 @@ class UpdatesRepository(
         val rawFeed = cachedNetworkFeed
         if (rawFeed.isEmpty()) {
             if (networkMonitor.currentNetworkState.isOnline) {
-                fetchUpdates()
+                fetchUpdates(notifyNew = false)
             }
             return
         }
@@ -86,11 +86,12 @@ class UpdatesRepository(
      * notification if new updates are found. Callers observe [observeLocalUpdates] for results —
      * Room only emits when the stored data actually changes.
      *
+     * @param notifyNew whether to post a system notification when unseen updates are discovered.
      * @return the timestamp of the fetch, or null if skipped due to no network.
      * @throws IOException on network or HTTP errors.
      * @throws SerializationException if the response cannot be parsed.
      */
-    suspend fun fetchUpdates(): Long? {
+    suspend fun fetchUpdates(notifyNew: Boolean = true): Long? {
         if (!networkMonitor.currentNetworkState.isOnline) return null
 
         val rawFeed = withContext(Dispatchers.IO) {
@@ -99,7 +100,7 @@ class UpdatesRepository(
         cachedNetworkFeed = rawFeed
 
         val preferFull = preferFullOta()
-        syncFeed(rawFeed, preferFull, notifyNew = true)
+        syncFeed(rawFeed, preferFull, notifyNew = notifyNew)
 
         return System.currentTimeMillis()
     }
@@ -127,10 +128,9 @@ class UpdatesRepository(
             localDataSource.getUpdates()
         }.associateBy { it.downloadId }
 
-        if (notifyNew && localUpdates.isNotEmpty() &&
-            networkUpdates.any { it.downloadId !in localUpdates }
-        ) {
-            notificationHelper.showNewUpdatesNotification()
+        val newUpdates = networkUpdates.filter { it.downloadId !in localUpdates }
+        if (notifyNew && newUpdates.isNotEmpty()) {
+            notificationHelper.showNewUpdatesNotification(newUpdates.maxBy { it.timestamp })
         }
 
         withContext(Dispatchers.IO) {

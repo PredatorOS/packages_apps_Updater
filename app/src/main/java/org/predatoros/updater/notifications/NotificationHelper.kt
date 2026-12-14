@@ -14,6 +14,7 @@ import android.content.Intent
 import androidx.core.content.getSystemService
 import org.predatoros.updater.R
 import org.predatoros.updater.UpdatesActivity
+import org.predatoros.updater.data.Update
 import org.predatoros.updater.deviceinfo.DeviceInfoUtils
 import org.predatoros.updater.util.StringUtil
 import java.time.format.FormatStyle
@@ -25,6 +26,8 @@ class NotificationHelper(context: Context) {
         context.getSystemService() ?: throw IllegalStateException()
 
     fun setUpNotificationChannels() {
+        // Remove the legacy IMPORTANCE_LOW channel so dirty-flashed devices get IMPORTANCE_DEFAULT.
+        notificationManager.deleteNotificationChannel(LEGACY_CHANNEL_NEW_UPDATES)
         notificationManager.createNotificationChannels(
             listOf(
                 NotificationChannel(
@@ -40,35 +43,51 @@ class NotificationHelper(context: Context) {
                 NotificationChannel(
                     CHANNEL_NEW_UPDATES,
                     appContext.getString(R.string.new_updates_channel_title),
-                    NotificationManager.IMPORTANCE_LOW,
+                    NotificationManager.IMPORTANCE_DEFAULT,
                 ),
                 NotificationChannel(
                     CHANNEL_INSTALL_ERROR,
                     appContext.getString(R.string.update_failed_channel_title),
-                    NotificationManager.IMPORTANCE_LOW,
+                    NotificationManager.IMPORTANCE_DEFAULT,
                 ),
             )
         )
     }
 
-    fun showNewUpdatesNotification() {
+    fun showNewUpdatesNotification(latestUpdate: Update? = null) {
         val intent = PendingIntent.getActivity(
             appContext, 0,
             Intent(appContext, UpdatesActivity::class.java).apply {
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
             },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
+        val contentText = latestUpdate?.let { update ->
+            val buildDate = StringUtil.getDateLocalizedUTC(
+                appContext,
+                FormatStyle.MEDIUM,
+                update.timestamp,
+            )
+            val version = update.version.ifBlank { DeviceInfoUtils.buildVersion }
+            appContext.getString(R.string.list_build_version_date, version, buildDate)
+        } ?: appContext.getString(R.string.new_updates_found_summary)
+
         val notification = Notification.Builder(appContext, CHANNEL_NEW_UPDATES)
             .setAutoCancel(true)
+            .setOnlyAlertOnce(true)
             .setCategory(Notification.CATEGORY_SYSTEM)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setContentIntent(intent)
             .setContentTitle(appContext.getString(R.string.new_updates_found_title))
-            .setContentText(appContext.getString(R.string.new_updates_found_summary))
+            .setContentText(contentText)
+            .setStyle(Notification.BigTextStyle().bigText(contentText))
             .setSmallIcon(R.drawable.ic_notification)
             .build()
         notificationManager.notify(ID_NEW_UPDATES, notification)
+    }
+
+    fun cancelNewUpdatesNotification() {
+        notificationManager.cancel(ID_NEW_UPDATES)
     }
 
     fun showUpdateFailedNotification(installTimestamp: Long) {
@@ -104,7 +123,8 @@ class NotificationHelper(context: Context) {
     companion object {
         const val CHANNEL_EXPORT = "export_notification_channel"
         private const val CHANNEL_INSTALL_ERROR = "install_error_notification_channel"
-        private const val CHANNEL_NEW_UPDATES = "new_updates_notification_channel"
+        private const val LEGACY_CHANNEL_NEW_UPDATES = "new_updates_notification_channel"
+        private const val CHANNEL_NEW_UPDATES = "new_updates_notification_channel_v2"
         const val CHANNEL_ONGOING = "ongoing_notification_channel"
 
         private const val ID_EXPORT = 16

@@ -129,7 +129,7 @@ class UpdatesViewModel(
                 )
             }
             try {
-                val fetchedAt = repository.fetchUpdates()
+                val fetchedAt = repository.fetchUpdates(notifyNew = false)
                 fetchedAt?.let { fetchedAt ->
                     appStateRepository.setLastCheckedTimestamp(fetchedAt)
                 }

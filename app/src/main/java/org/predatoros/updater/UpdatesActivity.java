@@ -84,6 +84,9 @@ public class UpdatesActivity extends UpdatesScaffoldActivity implements UpdateIm
     @Override
     public void onStart() {
         super.onStart();
+        ((UpdaterApplication) getApplicationContext())
+                .getNotificationHelper()
+                .cancelNewUpdatesNotification();
         Intent intent = new Intent(this, UpdaterService.class);
         startService(intent);
         bindService(intent, mConnection, Context.BIND_AUTO_CREATE);

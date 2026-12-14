@@ -5,6 +5,7 @@
 -->
 <resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
     <string name="app_name">Pembaruan</string>
+    <string name="display_name">Pembaruan sistem</string>
     <string name="verification_failed_notification">Verifikasi gagal</string>
     <string name="verifying_download_notification">Memverifikasi pembaruan</string>
     <string name="downloading_notification">Mengunduh</string>
@@ -15,6 +16,7 @@
     <string name="update_failed_notification">Pembaruan gagal</string>
     <string name="installation_suspended_notification">Pemasangan ditunda</string>
     <string name="new_updates_found_title">Pembaruan baru</string>
+    <string name="new_updates_found_summary">Ketuk untuk melihat pembaruan yang tersedia</string>
     <string name="text_download_speed">%1$s, %2$s/d</string>
     <string name="installing_update_error">Kesalahan pemasangan</string>
     <string name="finalizing_package">Menyelesaikan pemasangan paket</string>

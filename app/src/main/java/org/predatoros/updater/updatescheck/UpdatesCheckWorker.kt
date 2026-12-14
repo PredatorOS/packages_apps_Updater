@@ -24,6 +24,7 @@ import kotlinx.coroutines.launch
 import org.predatoros.updater.UpdaterApplication
 import org.predatoros.updater.data.CheckInterval
 import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.toJavaDuration
 
 class UpdatesCheckWorker(
@@ -33,11 +34,13 @@ class UpdatesCheckWorker(
     override suspend fun doWork(): Result {
         return try {
             val application = applicationContext as UpdaterApplication
-            val fetchedAt = application.updatesRepository.fetchUpdates()
+            val fetchedAt = application.updatesRepository.fetchUpdates(notifyNew = true)
             if (fetchedAt != null) {
                 application.appStateRepository.setLastCheckedTimestamp(fetchedAt)
+                Result.success()
+            } else {
+                Result.retry()
             }
-            Result.success()
         } catch (e: Exception) {
             Log.e(TAG, "Update check failed", e)
             Result.retry()
@@ -48,6 +51,7 @@ class UpdatesCheckWorker(
         private const val TAG = "UpdatesCheckWorker"
 
         private const val WORK_NAME_ONESHOT = "update_check_oneshot"
+        private const val WORK_NAME_BOOT = "update_check_boot"
         private const val WORK_NAME_PERIODIC = "update_check_periodic"
 
         private val networkConstraints = Constraints.Builder()
@@ -68,6 +72,25 @@ class UpdatesCheckWorker(
                     .setConstraints(networkConstraints)
                     .build(),
             )
+        }
+
+        @JvmStatic
+        fun scheduleBootCheck(context: Context) {
+            CoroutineScope(Dispatchers.IO + SupervisorJob()).launch {
+                val prefs =
+                    (context.applicationContext as UpdaterApplication).userPreferencesRepository
+                if (prefs.getPeriodicCheckEnabled()) {
+                    WorkManager.getInstance(context).enqueueUniqueWork(
+                        WORK_NAME_BOOT,
+                        ExistingWorkPolicy.REPLACE,
+                        OneTimeWorkRequestBuilder<UpdatesCheckWorker>()
+                            .setInitialDelay(2.minutes.toJavaDuration())
+                            .setConstraints(networkConstraints)
+                            .build(),
+                    )
+                    Log.d(TAG, "Scheduled post-boot update check")
+                }
+            }
         }
 
         @JvmStatic

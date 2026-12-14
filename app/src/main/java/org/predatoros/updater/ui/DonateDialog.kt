@@ -10,6 +10,8 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.widget.Toast
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -17,22 +19,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.OpenInNew
-import androidx.compose.material.icons.rounded.AccountBalanceWallet
-import androidx.compose.material.icons.rounded.CardGiftcard
-import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.LocalCafe
-import androidx.compose.material.icons.rounded.Payments
-import androidx.compose.material.icons.rounded.VolunteerActivism
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -42,11 +36,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import org.predatoros.updater.R
@@ -58,47 +54,42 @@ private sealed interface DonateAction {
 
 private data class DonateChannel(
     val name: String,
-    val detail: String,
-    val icon: ImageVector,
+    @DrawableRes val iconRes: Int,
     val action: DonateAction,
 )
+
+private const val BINANCE_ID = "1151335203"
 
 private val PredatorDonateChannels = listOf(
     DonateChannel(
         name = "PayPal",
-        detail = "paypal.me/SMGLaboratory",
-        icon = Icons.Rounded.Payments,
+        iconRes = R.drawable.ic_donate_paypal,
         action = DonateAction.OpenUrl("https://paypal.me/SMGLaboratory"),
     ),
     DonateChannel(
         name = "Saweria",
-        detail = "saweria.co/SMGLaboratory",
-        icon = Icons.Rounded.VolunteerActivism,
+        iconRes = R.drawable.ic_donate_saweria,
         action = DonateAction.OpenUrl("https://saweria.co/SMGLaboratory"),
     ),
     DonateChannel(
         name = "Buy Me a Coffee",
-        detail = "buymeacoffee.com/vherawidatn",
-        icon = Icons.Rounded.LocalCafe,
+        iconRes = R.drawable.ic_donate_buymeacoffee,
         action = DonateAction.OpenUrl("https://buymeacoffee.com/vherawidatn"),
     ),
     DonateChannel(
         name = "GitHub Sponsors",
-        detail = "github.com/sponsors/vherawidatama",
-        icon = Icons.Rounded.Favorite,
+        iconRes = R.drawable.ic_donate_github,
         action = DonateAction.OpenUrl("https://github.com/sponsors/vherawidatama"),
     ),
     DonateChannel(
         name = "SociaBuzz",
-        detail = "sociabuzz.com/smgreborn/tribe",
-        icon = Icons.Rounded.CardGiftcard,
+        iconRes = R.drawable.ic_donate_sociabuzz,
         action = DonateAction.OpenUrl("https://sociabuzz.com/smgreborn/tribe"),
     ),
     DonateChannel(
-        name = "Binance ID",
-        detail = "1151335203",
-        icon = Icons.Rounded.AccountBalanceWallet,
-        action = DonateAction.CopyText("Binance ID", "1151335203"),
+        name = "Binance",
+        iconRes = R.drawable.ic_donate_binance,
+        action = DonateAction.CopyText("Binance ID", BINANCE_ID),
     ),
 )
 
@@ -136,23 +127,38 @@ fun DonateDialog(
         },
         text = {
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Text(
                     text = stringResource(R.string.donate_dialog_message),
                     style = MaterialTheme.typography.bodyMedium,
                     color = colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
                 )
                 Spacer(Modifier.height(4.dp))
-                PredatorDonateChannels.forEach { channel ->
-                    DonateChannelRow(
-                        channel = channel,
-                        onClick = { handleDonateAction(context, channel.action) },
-                    )
+                PredatorDonateChannels.chunked(3).forEach { rowChannels ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        rowChannels.forEach { channel ->
+                            DonateLogoButton(
+                                channel = channel,
+                                onClick = { handleDonateAction(context, channel.action) },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
                 }
+                Text(
+                    text = "Binance ID: $BINANCE_ID",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
             }
         },
         confirmButton = {
@@ -164,60 +170,31 @@ fun DonateDialog(
 }
 
 @Composable
-private fun DonateChannelRow(
+private fun DonateLogoButton(
     channel: DonateChannel,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    val colorScheme = MaterialTheme.colorScheme
-    val isCopy = channel.action is DonateAction.CopyText
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
+    Box(
+        modifier = modifier
+            .aspectRatio(1f)
             .clip(PredatorTileShape)
-            .background(colorScheme.surfaceContainerHigh)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .clickable(
+                role = Role.Button,
+                onClickLabel = channel.name,
+                onClick = onClick,
+            )
+            .padding(10.dp),
+        contentAlignment = Alignment.Center,
     ) {
-        Box(
+        Image(
+            painter = painterResource(channel.iconRes),
+            contentDescription = channel.name,
+            contentScale = ContentScale.Fit,
             modifier = Modifier
-                .size(36.dp)
-                .clip(PredatorTileShape)
-                .background(colorScheme.primaryContainer),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = channel.icon,
-                contentDescription = null,
-                tint = colorScheme.onPrimaryContainer,
-                modifier = Modifier.size(18.dp),
-            )
-        }
-        Spacer(Modifier.width(12.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = channel.name,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-                color = colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = channel.detail,
-                style = MaterialTheme.typography.bodySmall,
-                color = colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        Spacer(Modifier.width(8.dp))
-        Icon(
-            imageVector = if (isCopy) Icons.Rounded.ContentCopy else Icons.AutoMirrored.Rounded.OpenInNew,
-            contentDescription = null,
-            tint = colorScheme.primary,
-            modifier = Modifier.size(18.dp),
+                .size(52.dp)
+                .clip(RoundedCornerShape(14.dp)),
         )
     }
 }

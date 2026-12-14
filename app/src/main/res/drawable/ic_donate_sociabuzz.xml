@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: The PredatorOS Project
+     SPDX-License-Identifier: Apache-2.0
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="40dp"
+    android:height="40dp"
+    android:viewportWidth="40"
+    android:viewportHeight="40">
+    <!-- Signature SociaBuzz lime green background -->
+    <path
+        android:fillColor="#76BC21"
+        android:pathData="M10,0h20a10,10 0 0,1 10,10v20a10,10 0 0,1 -10,10h-20a10,10 0 0,1 -10,-10v-20a10,10 0 0,1 10,-10z" />
+    <!-- SociaBuzz stylized speech-bubble / S mark -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M20,8.5c-6.35,0 -11.5,4.6 -11.5,10.3c0,3.15 1.6,5.95 4.1,7.85l-1.2,4.85l5.15,-2.5c1.1,0.25 2.25,0.4 3.45,0.4c6.35,0 11.5,-4.6 11.5,-10.3c0,-5.85 -5.15,-10.6 -11.5,-10.6z" />
+    <path
+        android:fillColor="#76BC21"
+        android:pathData="M23.6,15.4c-0.65,-0.9 -1.9,-1.45 -3.55,-1.45c-2.35,0 -4.05,1.25 -4.05,3.1c0,1.9 1.4,2.7 3.8,3.15c1.7,0.35 2.25,0.7 2.25,1.35c0,0.8 -0.9,1.25 -2.15,1.25c-1.35,0 -2.4,-0.5 -3.15,-1.4l-1.7,1.65c1.0,1.25 2.65,1.95 4.75,1.95c2.8,0 4.75,-1.35 4.75,-3.4c0,-1.9 -1.25,-2.8 -3.85,-3.35c-1.7,-0.35 -2.15,-0.65 -2.15,-1.2c0,-0.65 0.7,-1.05 1.7,-1.05c1.1,0 1.9,0.35 2.5,1.05l0.85,-1.65z" />
+</vector>

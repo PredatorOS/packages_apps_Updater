@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: The PredatorOS Project
+     SPDX-License-Identifier: Apache-2.0
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="40dp"
+    android:height="40dp"
+    android:viewportWidth="40"
+    android:viewportHeight="40">
+    <!-- Signature Binance dark charcoal background -->
+    <path
+        android:fillColor="#1E2329"
+        android:pathData="M10,0h20a10,10 0 0,1 10,10v20a10,10 0 0,1 -10,10h-20a10,10 0 0,1 -10,-10v-20a10,10 0 0,1 10,-10z" />
+    <!-- Authentic Binance geometric diamond logo (#F3BA2F) -->
+    <!-- Top chevron -->
+    <path
+        android:fillColor="#F3BA2F"
+        android:pathData="M14.1,17.4 L20.0,11.5 L25.9,17.4 L28.8,14.5 L20.0,5.7 L11.2,14.5 Z" />
+    <!-- Bottom chevron -->
+    <path
+        android:fillColor="#F3BA2F"
+        android:pathData="M14.1,22.6 L20.0,28.5 L25.9,22.6 L28.8,25.5 L20.0,34.3 L11.2,25.5 Z" />
+    <!-- Center diamond -->
+    <path
+        android:fillColor="#F3BA2F"
+        android:pathData="M20.0,17.1 L22.9,20.0 L20.0,22.9 L17.1,20.0 Z" />
+    <!-- Left diamond -->
+    <path
+        android:fillColor="#F3BA2F"
+        android:pathData="M9.6,17.1 L12.5,20.0 L9.6,22.9 L6.7,20.0 Z" />
+    <!-- Right diamond -->
+    <path
+        android:fillColor="#F3BA2F"
+        android:pathData="M30.4,17.1 L33.3,20.0 L30.4,22.9 L27.5,20.0 Z" />
+</vector>

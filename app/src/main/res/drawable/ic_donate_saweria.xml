@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: The PredatorOS Project
+     SPDX-License-Identifier: Apache-2.0
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="40dp"
+    android:height="40dp"
+    android:viewportWidth="40"
+    android:viewportHeight="40">
+    <!-- Signature Saweria amber background -->
+    <path
+        android:fillColor="#FAAE2B"
+        android:pathData="M10,0h20a10,10 0 0,1 10,10v20a10,10 0 0,1 -10,10h-20a10,10 0 0,1 -10,-10v-20a10,10 0 0,1 10,-10z" />
+    <!-- Playful coin / badge inner ring -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M20,7.5a12.5,12.5 0 1,0 0,25a12.5,12.5 0 1,0 0,-25z" />
+    <path
+        android:fillColor="#FAAE2B"
+        android:pathData="M20,10a10,10 0 1,0 0,20a10,10 0 1,0 0,-20z" />
+    <!-- Bold stylized Saweria 'S' mark -->
+    <path
+        android:fillColor="#1A1A1A"
+        android:pathData="M24.2,15.6c-0.7,-1.0 -2.1,-1.6 -3.9,-1.6c-2.6,0 -4.5,1.4 -4.5,3.4c0,2.1 1.6,3.0 4.2,3.5c1.9,0.4 2.5,0.8 2.5,1.5c0,0.9 -1.0,1.4 -2.4,1.4c-1.5,0 -2.7,-0.6 -3.5,-1.6l-1.9,1.8c1.1,1.4 3.0,2.2 5.3,2.2c3.1,0 5.3,-1.5 5.3,-3.8c0,-2.1 -1.4,-3.1 -4.3,-3.7c-1.9,-0.4 -2.4,-0.7 -2.4,-1.3c0,-0.7 0.8,-1.2 1.9,-1.2c1.2,0 2.1,0.4 2.8,1.2l0.9,-1.8z" />
+</vector>

@@ -31,6 +31,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -68,10 +69,10 @@ import org.predatoros.updater.data.Update
 import org.predatoros.updater.data.UpdateStatus
 import org.predatoros.updater.data.source.network.ReleasePackageOptions
 import org.predatoros.updater.deviceinfo.DeviceInfoBanner
-import org.predatoros.updater.deviceinfo.DeviceInfoUtils
 import org.predatoros.updater.preferences.PreferencesActivity
 import org.predatoros.updater.ui.DonateDialog
 import org.predatoros.updater.ui.InstallProgressScreen
+import org.predatoros.updater.ui.SourceChangelogDialog
 import org.predatoros.updater.ui.predatorBackdropBrush
 import org.predatoros.updater.updates.UpdateList
 import org.predatoros.updater.updates.action.AlertDialogState
@@ -188,6 +189,11 @@ private fun UpdatesScaffoldContent(
         DonateDialog(onDismiss = { showDonateDialog = false })
     }
 
+    var showChangelogDialog by remember { mutableStateOf(false) }
+    if (showChangelogDialog) {
+        SourceChangelogDialog(onDismiss = { showChangelogDialog = false })
+    }
+
     val context = LocalContext.current
     val activity = context as UpdatesScaffoldActivity
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
@@ -216,7 +222,14 @@ private fun UpdatesScaffoldContent(
                         }
                     },
                     actions = {
+                        IconButton(onClick = { showChangelogDialog = true }) {
+                            Icon(
+                                imageVector = Icons.Rounded.History,
+                                contentDescription = stringResource(R.string.show_changelog),
+                            )
+                        }
                         UpdaterOverflowMenu(
+                            onChangelogClick = { showChangelogDialog = true },
                             onDonateClick = { showDonateDialog = true },
                             onLocalUpdateClick = onLocalUpdateClick,
                             onPreferencesClick = onPreferencesClick,
@@ -265,17 +278,15 @@ private fun UpdatesScaffoldContent(
 
 @Composable
 private fun UpdaterOverflowMenu(
+    onChangelogClick: () -> Unit,
     onDonateClick: () -> Unit,
     onLocalUpdateClick: () -> Unit,
     onPreferencesClick: () -> Unit,
 ) {
     val context = LocalContext.current
     MoreOptionsAction {
+        MenuItem(text = stringResource(R.string.show_changelog)) { onChangelogClick() }
         MenuItem(text = stringResource(R.string.donate_title)) { onDonateClick() }
-        MenuItem(text = stringResource(R.string.show_changelog)) {
-            val url = context.getString(R.string.menu_changelog_url, DeviceInfoUtils.device)
-            context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
-        }
         MenuItem(text = stringResource(R.string.report_issues)) {
             val url = context.getString(R.string.report_issue_url)
             context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))

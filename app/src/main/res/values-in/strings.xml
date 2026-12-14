@@ -103,4 +103,17 @@
     <string name="donate_dialog_close">Tutup</string>
     <string name="donate_copied_id"><xliff:g id="label" example="Binance ID">%1$s</xliff:g> disalin: <xliff:g id="value" example="1151335203">%2$s</xliff:g></string>
     <string name="donate_open_failed">Tidak dapat membuka tautan</string>
+
+    <!-- Source Changelog -->
+    <string name="show_changelog">Perubahan terbaru</string>
+    <string name="changelog_title">Changelog source</string>
+    <string name="changelog_subtitle">Commit terbaru source ROM PredatorOS</string>
+    <string name="changelog_refresh">Muat ulang changelog</string>
+    <string name="changelog_loading">Memuat commit source\u2026</string>
+    <string name="changelog_error">Gagal memuat changelog source. Periksa koneksi internet Anda.</string>
+    <string name="changelog_retry">Coba lagi</string>
+    <string name="changelog_filter_new">Baru untuk Anda (<xliff:g id="count" example="8">%1$d</xliff:g>)</string>
+    <string name="changelog_filter_all">Semua terbaru (<xliff:g id="count" example="50">%1$d</xliff:g>)</string>
+    <string name="changelog_empty_new">Build Anda saat ini sudah mencakup semua commit source terbaru.</string>
+    <string name="changelog_empty_all">Belum ada commit source terbaru.</string>
 </resources>

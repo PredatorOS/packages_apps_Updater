@@ -70,6 +70,7 @@ import org.predatoros.updater.data.source.network.ReleasePackageOptions
 import org.predatoros.updater.deviceinfo.DeviceInfoBanner
 import org.predatoros.updater.deviceinfo.DeviceInfoUtils
 import org.predatoros.updater.preferences.PreferencesActivity
+import org.predatoros.updater.ui.DonateDialog
 import org.predatoros.updater.ui.InstallProgressScreen
 import org.predatoros.updater.ui.predatorBackdropBrush
 import org.predatoros.updater.updates.UpdateList
@@ -182,6 +183,11 @@ private fun UpdatesScaffoldContent(
         )
     }
 
+    var showDonateDialog by remember { mutableStateOf(false) }
+    if (showDonateDialog) {
+        DonateDialog(onDismiss = { showDonateDialog = false })
+    }
+
     val context = LocalContext.current
     val activity = context as UpdatesScaffoldActivity
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
@@ -211,6 +217,7 @@ private fun UpdatesScaffoldContent(
                     },
                     actions = {
                         UpdaterOverflowMenu(
+                            onDonateClick = { showDonateDialog = true },
                             onLocalUpdateClick = onLocalUpdateClick,
                             onPreferencesClick = onPreferencesClick,
                         )
@@ -235,6 +242,7 @@ private fun UpdatesScaffoldContent(
                     onControllerStateChanged = onControllerStateChanged,
                     onRefreshClick = onRefreshClick,
                     onSelectPackageMode = onSelectPackageMode,
+                    onDonateClick = { showDonateDialog = true },
                 )
             } else {
                 UpdatesScaffold(
@@ -248,6 +256,7 @@ private fun UpdatesScaffoldContent(
                     onControllerStateChanged = onControllerStateChanged,
                     onRefreshClick = onRefreshClick,
                     onSelectPackageMode = onSelectPackageMode,
+                    onDonateClick = { showDonateDialog = true },
                 )
             }
         }
@@ -256,11 +265,13 @@ private fun UpdatesScaffoldContent(
 
 @Composable
 private fun UpdaterOverflowMenu(
+    onDonateClick: () -> Unit,
     onLocalUpdateClick: () -> Unit,
     onPreferencesClick: () -> Unit,
 ) {
     val context = LocalContext.current
     MoreOptionsAction {
+        MenuItem(text = stringResource(R.string.donate_title)) { onDonateClick() }
         MenuItem(text = stringResource(R.string.show_changelog)) {
             val url = context.getString(R.string.menu_changelog_url, DeviceInfoUtils.device)
             context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
@@ -286,6 +297,7 @@ private fun WideUpdatesScaffold(
     onControllerStateChanged: () -> Unit,
     onRefreshClick: () -> Unit,
     onSelectPackageMode: (preferFull: Boolean) -> Unit,
+    onDonateClick: () -> Unit,
 ) {
     val layoutDirection = LocalLayoutDirection.current
     val updatesCheckUiState = rememberUpdatesCheckUiState(updatesCheckModel.state)
@@ -301,6 +313,7 @@ private fun WideUpdatesScaffold(
             ),
     ) {
         DeviceInfoBanner(
+            onDonateClick = onDonateClick,
             modifier = Modifier
                 .weight(1f)
                 .fillMaxHeight()
@@ -346,6 +359,7 @@ private fun UpdatesScaffold(
     onControllerStateChanged: () -> Unit,
     onRefreshClick: () -> Unit,
     onSelectPackageMode: (preferFull: Boolean) -> Unit,
+    onDonateClick: () -> Unit,
 ) {
     val updatesCheckUiState = rememberUpdatesCheckUiState(updatesCheckModel.state)
 
@@ -362,7 +376,7 @@ private fun UpdatesScaffold(
                     .verticalScroll(rememberScrollState())
                     .heightIn(min = maxHeight),
             ) {
-                DeviceInfoBanner()
+                DeviceInfoBanner(onDonateClick = onDonateClick)
                 UpdateListSection(
                     updates = updates,
                     releaseOptions = releaseOptions,

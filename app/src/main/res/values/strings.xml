@@ -207,4 +207,14 @@
     <string name="local_update_import_success_message">Build date: <xliff:g id="build_date" example="Apr 27">%1$s</xliff:g>\n\nTap the imported update to view available actions.</string>
     <string name="local_update_import_failure">Failed to import local update</string>
     <string name="local_update_name">Local update</string>
+
+    <!-- Donate -->
+    <string name="donate_title">Support PredatorOS</string>
+    <string name="donate_banner_summary">Help support development &amp; OTA servers</string>
+    <string name="donate_button">Donate</string>
+    <string name="donate_dialog_title">Donate to PredatorOS</string>
+    <string name="donate_dialog_message">Your support helps keep PredatorOS development and OTA servers running.</string>
+    <string name="donate_dialog_close">Close</string>
+    <string name="donate_copied_id"><xliff:g id="label" example="Binance ID">%1$s</xliff:g> copied: <xliff:g id="value" example="1151335203">%2$s</xliff:g></string>
+    <string name="donate_open_failed">Unable to open link</string>
 </resources>

@@ -11,6 +11,7 @@ import android.icu.text.DateFormat
 import android.icu.util.TimeZone
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,6 +26,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Android
 import androidx.compose.material.icons.rounded.CalendarToday
+import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material3.Icon
@@ -63,7 +65,10 @@ private val EmblemIconSize = 30.dp
 private val EmblemShape = RoundedCornerShape(16.dp)
 
 @Composable
-fun DeviceInfoBanner(modifier: Modifier = Modifier) {
+fun DeviceInfoBanner(
+    modifier: Modifier = Modifier,
+    onDonateClick: (() -> Unit)? = null,
+) {
     val context = LocalContext.current
     val configuration = LocalConfiguration.current
     val locale = remember(context, configuration.locales) { StringUtil.getCurrentLocale(context) }
@@ -88,6 +93,7 @@ fun DeviceInfoBanner(modifier: Modifier = Modifier) {
         androidVersion = androidVersion,
         buildDate = buildDate,
         securityPatch = securityPatch,
+        onDonateClick = onDonateClick,
         modifier = modifier,
     )
 }
@@ -101,6 +107,7 @@ fun DeviceInfoBanner(
     buildDate: String,
     securityPatch: String,
     modifier: Modifier = Modifier,
+    onDonateClick: (() -> Unit)? = null,
 ) {
     val uiMode = LocalConfiguration.current.uiMode
     val isTv = (uiMode and Configuration.UI_MODE_TYPE_MASK) == Configuration.UI_MODE_TYPE_TELEVISION
@@ -230,10 +237,62 @@ fun DeviceInfoBanner(
                 }
             }
 
+            if (onDonateClick != null) {
+                DonateBannerTile(onClick = onDonateClick)
+            }
+
             if (isTv) {
                 DeviceInfoTvAction()
             }
         }
+    }
+}
+
+@Composable
+private fun DonateBannerTile(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(PredatorTileShape)
+            .background(colorScheme.tertiaryContainer.copy(alpha = 0.72f))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.Favorite,
+            contentDescription = null,
+            modifier = Modifier.size(20.dp),
+            tint = colorScheme.onTertiaryContainer,
+        )
+        Spacer(Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = stringResource(R.string.donate_title),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = colorScheme.onTertiaryContainer,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = stringResource(R.string.donate_banner_summary),
+                style = MaterialTheme.typography.bodySmall,
+                color = colorScheme.onTertiaryContainer.copy(alpha = 0.85f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Spacer(Modifier.width(10.dp))
+        PredatorPillBadge(
+            text = stringResource(R.string.donate_button).uppercase(),
+            containerColor = colorScheme.tertiary,
+            contentColor = colorScheme.onTertiary,
+        )
     }
 }
 

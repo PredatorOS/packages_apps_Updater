@@ -54,7 +54,12 @@ class NotificationHelper(context: Context) {
         )
     }
 
-    fun showNewUpdatesNotification(latestUpdate: Update? = null) {
+    fun canPostNotifications(): Boolean = notificationManager.areNotificationsEnabled()
+
+    fun showNewUpdatesNotification(latestUpdate: Update? = null): Boolean {
+        if (!canPostNotifications()) {
+            return false
+        }
         val intent = PendingIntent.getActivity(
             appContext, 0,
             Intent(appContext, UpdatesActivity::class.java).apply {
@@ -84,6 +89,7 @@ class NotificationHelper(context: Context) {
             .setSmallIcon(R.drawable.ic_notification)
             .build()
         notificationManager.notify(ID_NEW_UPDATES, notification)
+        return true
     }
 
     fun cancelNewUpdatesNotification() {

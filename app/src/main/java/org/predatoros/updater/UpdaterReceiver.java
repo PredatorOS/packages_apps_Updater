@@ -41,8 +41,6 @@ public class UpdaterReceiver extends BroadcastReceiver {
             pm.reboot(null);
         } else if (Intent.ACTION_BOOT_COMPLETED.equals(intent.getAction())) {
             Utils.removeUncryptFiles(Utils.getDownloadPath(context));
-            UpdatesCheckWorker.schedulePeriodicCheck(context);
-            UpdatesCheckWorker.scheduleBootCheck(context);
 
             SharedPreferences pref = PreferenceManager.getDefaultSharedPreferences(context);
             String downloadId = pref.getString(Constants.PREF_NEEDS_REBOOT_ID, null);
@@ -62,6 +60,9 @@ public class UpdaterReceiver extends BroadcastReceiver {
                 ((UpdaterApplication) context.getApplicationContext()).getNotificationHelper()
                         .showUpdateFailedNotification(installTimestamp);
             }
+
+            PendingResult pendingResult = goAsync();
+            UpdatesCheckWorker.scheduleOnBoot(context, pendingResult::finish);
         }
     }
 }

@@ -1,5 +1,6 @@
 /*
  * SPDX-FileCopyrightText: The LineageOS Project
+ * SPDX-FileCopyrightText: The PredatorOS Project
  * SPDX-License-Identifier: Apache-2.0
  */
 
@@ -32,18 +33,32 @@ class UpdatesCheckWorker(
     params: WorkerParameters,
 ) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
+        val application = applicationContext as UpdaterApplication
+        val prefs = application.userPreferencesRepository
+        val periodicEnabled = prefs.getPeriodicCheckEnabled()
+        val interval = prefs.getCheckInterval()
+
         return try {
-            val application = applicationContext as UpdaterApplication
             val fetchedAt = application.updatesRepository.fetchUpdates(notifyNew = true)
             if (fetchedAt != null) {
                 application.appStateRepository.setLastCheckedTimestamp(fetchedAt)
+                Result.success()
+            } else if (interval.isShortInterval) {
                 Result.success()
             } else {
                 Result.retry()
             }
         } catch (e: Exception) {
             Log.e(TAG, "Update check failed", e)
-            Result.retry()
+            if (interval.isShortInterval) Result.success() else Result.retry()
+        } finally {
+            if (periodicEnabled && interval.isShortInterval) {
+                enqueueShortIntervalCheck(
+                    context = applicationContext,
+                    interval = interval,
+                    policy = ExistingWorkPolicy.REPLACE,
+                )
+            }
         }
     }
 
@@ -53,6 +68,7 @@ class UpdatesCheckWorker(
         private const val WORK_NAME_ONESHOT = "update_check_oneshot"
         private const val WORK_NAME_BOOT = "update_check_boot"
         private const val WORK_NAME_PERIODIC = "update_check_periodic"
+        private const val WORK_NAME_SHORT_INTERVAL = "update_check_short_interval"
 
         private val networkConstraints = Constraints.Builder()
             .setRequiredNetworkType(NetworkType.CONNECTED)
@@ -60,7 +76,9 @@ class UpdatesCheckWorker(
 
         @JvmStatic
         fun cancelPeriodicCheck(context: Context) {
-            WorkManager.getInstance(context).cancelUniqueWork(WORK_NAME_PERIODIC)
+            val wm = WorkManager.getInstance(context)
+            wm.cancelUniqueWork(WORK_NAME_PERIODIC)
+            wm.cancelUniqueWork(WORK_NAME_SHORT_INTERVAL)
         }
 
         @JvmStatic
@@ -75,54 +93,115 @@ class UpdatesCheckWorker(
         }
 
         @JvmStatic
-        fun scheduleBootCheck(context: Context) {
+        fun scheduleOnBoot(context: Context, onComplete: Runnable?) {
+            val appContext = context.applicationContext
             CoroutineScope(Dispatchers.IO + SupervisorJob()).launch {
-                val prefs =
-                    (context.applicationContext as UpdaterApplication).userPreferencesRepository
-                if (prefs.getPeriodicCheckEnabled()) {
-                    WorkManager.getInstance(context).enqueueUniqueWork(
-                        WORK_NAME_BOOT,
-                        ExistingWorkPolicy.REPLACE,
-                        OneTimeWorkRequestBuilder<UpdatesCheckWorker>()
-                            .setInitialDelay(2.minutes.toJavaDuration())
-                            .setConstraints(networkConstraints)
-                            .build(),
-                    )
-                    Log.d(TAG, "Scheduled post-boot update check")
+                try {
+                    val prefs = (appContext as UpdaterApplication).userPreferencesRepository
+                    if (prefs.getPeriodicCheckEnabled()) {
+                        val interval = prefs.getCheckInterval()
+                        applySchedule(
+                            context = appContext,
+                            interval = interval,
+                            replaceShortInterval = true,
+                        )
+                        WorkManager.getInstance(appContext).enqueueUniqueWork(
+                            WORK_NAME_BOOT,
+                            ExistingWorkPolicy.REPLACE,
+                            OneTimeWorkRequestBuilder<UpdatesCheckWorker>()
+                                .setInitialDelay(1.minutes.toJavaDuration())
+                                .setConstraints(networkConstraints)
+                                .build(),
+                        )
+                        Log.d(TAG, "Scheduled post-boot and periodic check (interval=${interval.duration})")
+                    } else {
+                        cancelPeriodicCheck(appContext)
+                    }
+                } catch (e: Exception) {
+                    Log.e(TAG, "Failed to schedule boot update check", e)
+                } finally {
+                    onComplete?.run()
                 }
             }
         }
 
         @JvmStatic
         fun schedulePeriodicCheck(context: Context) {
+            val appContext = context.applicationContext
             CoroutineScope(Dispatchers.IO + SupervisorJob()).launch {
-                val prefs =
-                    (context.applicationContext as UpdaterApplication).userPreferencesRepository
+                val prefs = (appContext as UpdaterApplication).userPreferencesRepository
                 if (prefs.getPeriodicCheckEnabled()) {
-                    enqueuePeriodicCheck(
-                        context,
-                        prefs.getCheckInterval(),
-                        ExistingPeriodicWorkPolicy.KEEP
+                    applySchedule(
+                        context = appContext,
+                        interval = prefs.getCheckInterval(),
+                        replaceShortInterval = false,
                     )
+                } else {
+                    cancelPeriodicCheck(appContext)
                 }
             }
         }
 
         @JvmStatic
         fun reschedulePeriodicCheck(context: Context) {
+            val appContext = context.applicationContext
             CoroutineScope(Dispatchers.IO + SupervisorJob()).launch {
-                val prefs =
-                    (context.applicationContext as UpdaterApplication).userPreferencesRepository
+                val prefs = (appContext as UpdaterApplication).userPreferencesRepository
                 if (!prefs.getPeriodicCheckEnabled()) {
-                    cancelPeriodicCheck(context)
+                    cancelPeriodicCheck(appContext)
                 } else {
-                    enqueuePeriodicCheck(
-                        context,
-                        prefs.getCheckInterval(),
-                        ExistingPeriodicWorkPolicy.UPDATE
+                    applySchedule(
+                        context = appContext,
+                        interval = prefs.getCheckInterval(),
+                        replaceShortInterval = true,
                     )
                 }
             }
+        }
+
+        private fun applySchedule(
+            context: Context,
+            interval: CheckInterval,
+            replaceShortInterval: Boolean,
+        ) {
+            val wm = WorkManager.getInstance(context)
+            if (interval.isShortInterval) {
+                wm.cancelUniqueWork(WORK_NAME_PERIODIC)
+                enqueueShortIntervalCheck(
+                    context = context,
+                    interval = interval,
+                    policy = if (replaceShortInterval) {
+                        ExistingWorkPolicy.REPLACE
+                    } else {
+                        ExistingWorkPolicy.KEEP
+                    },
+                )
+            } else {
+                wm.cancelUniqueWork(WORK_NAME_SHORT_INTERVAL)
+                enqueuePeriodicCheck(
+                    context = context,
+                    interval = interval,
+                    policy = ExistingPeriodicWorkPolicy.UPDATE,
+                )
+            }
+        }
+
+        private fun enqueueShortIntervalCheck(
+            context: Context,
+            interval: CheckInterval,
+            policy: ExistingWorkPolicy,
+        ) {
+            val request = OneTimeWorkRequestBuilder<UpdatesCheckWorker>()
+                .setInitialDelay(interval.duration.toJavaDuration())
+                .setConstraints(networkConstraints)
+                .build()
+
+            WorkManager.getInstance(context).enqueueUniqueWork(
+                WORK_NAME_SHORT_INTERVAL,
+                policy,
+                request,
+            )
+            Log.d(TAG, "Scheduled short-interval check (policy=$policy, interval=${interval.duration})")
         }
 
         private fun enqueuePeriodicCheck(

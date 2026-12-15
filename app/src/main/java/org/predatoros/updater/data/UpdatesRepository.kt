@@ -34,6 +34,8 @@ class UpdatesRepository(
     private val localDataSource: UpdatesLocalDataSource,
     private val preferFullOta: suspend () -> Boolean = { false },
     private val blockedIncrementalIds: () -> Set<String> = { emptySet() },
+    private val getLastNotifiedDownloadId: suspend () -> String? = { null },
+    private val setLastNotifiedDownloadId: suspend (String) -> Unit = {},
 ) {
     @Volatile
     private var cachedNetworkFeed: List<NetworkUpdate> = emptyList()
@@ -128,9 +130,24 @@ class UpdatesRepository(
             localDataSource.getUpdates()
         }.associateBy { it.downloadId }
 
-        val newUpdates = networkUpdates.filter { it.downloadId !in localUpdates }
-        if (notifyNew && newUpdates.isNotEmpty()) {
-            notificationHelper.showNewUpdatesNotification(newUpdates.maxBy { it.timestamp })
+        val latestUpdate = networkUpdates.maxByOrNull { it.timestamp }
+        if (latestUpdate != null) {
+            val lastNotifiedId = getLastNotifiedDownloadId()
+            if (notifyNew) {
+                if (latestUpdate.downloadId != lastNotifiedId) {
+                    val posted = notificationHelper.showNewUpdatesNotification(latestUpdate)
+                    if (posted) {
+                        setLastNotifiedDownloadId(latestUpdate.downloadId)
+                    } else {
+                        Log.w(TAG, "Skipped OTA notification because notifications are disabled")
+                    }
+                }
+            } else {
+                // User fetched directly inside the app and can see the update on screen.
+                if (latestUpdate.downloadId != lastNotifiedId) {
+                    setLastNotifiedDownloadId(latestUpdate.downloadId)
+                }
+            }
         }
 
         withContext(Dispatchers.IO) {

@@ -44,6 +44,8 @@ class UpdaterApplication : Application() {
             localDataSource = localDataSource,
             preferFullOta = { userPreferencesRepository.getPreferFullOta() },
             blockedIncrementalIds = { IncrementalBlocklist.get(applicationContext) },
+            getLastNotifiedDownloadId = { appStateRepository.getLastNotifiedDownloadId() },
+            setLastNotifiedDownloadId = { appStateRepository.setLastNotifiedDownloadId(it) },
         )
     }
 

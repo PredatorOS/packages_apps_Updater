@@ -99,16 +99,44 @@ private fun PreferencesContent(
             override val enabled = { periodicCheckEnabled }
             override val options = listOf(
                 ListPreferenceOption(
+                    id = CheckInterval.MINUTES_1.ordinal,
+                    text = stringResource(R.string.interval_1m),
+                ),
+                ListPreferenceOption(
+                    id = CheckInterval.MINUTES_5.ordinal,
+                    text = stringResource(R.string.interval_5m),
+                ),
+                ListPreferenceOption(
+                    id = CheckInterval.MINUTES_10.ordinal,
+                    text = stringResource(R.string.interval_10m),
+                ),
+                ListPreferenceOption(
+                    id = CheckInterval.MINUTES_15.ordinal,
+                    text = stringResource(R.string.interval_15m),
+                ),
+                ListPreferenceOption(
+                    id = CheckInterval.MINUTES_30.ordinal,
+                    text = stringResource(R.string.interval_30m),
+                ),
+                ListPreferenceOption(
+                    id = CheckInterval.HOURS_1.ordinal,
+                    text = stringResource(R.string.interval_1h),
+                ),
+                ListPreferenceOption(
+                    id = CheckInterval.HOURS_6.ordinal,
+                    text = stringResource(R.string.interval_6h),
+                ),
+                ListPreferenceOption(
+                    id = CheckInterval.HOURS_12.ordinal,
+                    text = stringResource(R.string.interval_12h),
+                ),
+                ListPreferenceOption(
                     id = CheckInterval.DAILY.ordinal,
-                    text = stringResource(R.string.time_unit_day),
+                    text = stringResource(R.string.interval_1d),
                 ),
                 ListPreferenceOption(
                     id = CheckInterval.WEEKLY.ordinal,
-                    text = stringResource(R.string.time_unit_week),
-                ),
-                ListPreferenceOption(
-                    id = CheckInterval.MONTHLY.ordinal,
-                    text = stringResource(R.string.time_unit_month),
+                    text = stringResource(R.string.interval_1w),
                 ),
             )
             override val selectedId = selectedCheckInterval

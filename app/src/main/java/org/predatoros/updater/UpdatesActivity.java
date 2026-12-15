@@ -4,6 +4,7 @@
  */
 package org.predatoros.updater;
 
+import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.BroadcastReceiver;
@@ -12,6 +13,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.ServiceConnection;
+import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.IBinder;
@@ -50,6 +52,11 @@ public class UpdatesActivity extends UpdatesScaffoldActivity implements UpdateIm
                 }
             });
 
+    private final ActivityResultLauncher<String> mRequestNotificationPermission =
+            registerForActivityResult(
+                    new ActivityResultContracts.RequestPermission(),
+                    isGranted -> { });
+
     private UpdateImporter mUpdateImporter;
     private AlertDialog importDialog;
 
@@ -57,6 +64,11 @@ public class UpdatesActivity extends UpdatesScaffoldActivity implements UpdateIm
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setupCompose();
+
+        if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED) {
+            mRequestNotificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS);
+        }
 
         mUpdateImporter = new UpdateImporter(this, this);
 

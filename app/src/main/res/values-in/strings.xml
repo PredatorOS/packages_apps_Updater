@@ -95,6 +95,16 @@
     <string name="list_incremental_install">Pembaruan patch: Cepat &amp; hemat kuota khusus untuk build saat ini</string>
     <string name="list_ready_to_reboot">Pembaruan selesai dipasang. Mulai ulang perangkat untuk menyelesaikan pembaruan.</string>
     <string name="installing_update_finished">Pembaruan menunggu mulai ulang</string>
+    <string name="interval_1m">1 menit</string>
+    <string name="interval_5m">5 menit</string>
+    <string name="interval_10m">10 menit</string>
+    <string name="interval_15m">15 menit</string>
+    <string name="interval_30m">30 menit</string>
+    <string name="interval_1h">1 jam</string>
+    <string name="interval_6h">6 jam</string>
+    <string name="interval_12h">12 jam</string>
+    <string name="interval_1d">1 hari</string>
+    <string name="interval_1w">1 minggu</string>
 
     <!-- Donate -->
     <string name="donate_title">Dukung PredatorOS</string>

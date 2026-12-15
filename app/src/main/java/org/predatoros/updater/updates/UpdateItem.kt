@@ -25,17 +25,23 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.outlined.Pause
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.rounded.Android
 import androidx.compose.material.icons.rounded.Archive
 import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CloudDownload
+import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -209,7 +215,7 @@ fun UpdateItem(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     // Option A: Inline Patch vs Full segmented switcher
-                    if (state.hasPackageChoice && state.progress == null) {
+                    if (state.hasPackageChoice && state.progress == null && !state.isWaitingForReboot) {
                         PackageModeSwitcher(
                             isIncremental = state.isIncremental,
                             patchSize = state.patchSizeLabel.orEmpty(),
@@ -236,8 +242,12 @@ fun UpdateItem(
                         }
 
                         null -> {
-                            MetadataTileBlock(state = state)
-                            InstallNoteBanner(installNote = state.installNote)
+                            if (state.isWaitingForReboot) {
+                                ReadyToRebootBanner()
+                            } else {
+                                MetadataTileBlock(state = state)
+                                InstallNoteBanner(installNote = state.installNote)
+                            }
                         }
                     }
 
@@ -538,23 +548,100 @@ private fun InstallNoteBanner(installNote: Int) {
     }
 }
 
+@Composable
+private fun ReadyToRebootBanner() {
+    val colorScheme = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(CalloutShape)
+            .background(colorScheme.primaryContainer.copy(alpha = 0.7f))
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.Verified,
+            contentDescription = null,
+            modifier = Modifier.size(20.dp),
+            tint = colorScheme.onPrimaryContainer,
+        )
+        Text(
+            text = stringResource(R.string.list_ready_to_reboot),
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Medium,
+            color = colorScheme.onPrimaryContainer,
+        )
+    }
+}
+
 private fun UpdateAction.toActionBarButton(
     context: Context,
     onAction: (UpdateAction) -> Unit,
     isPrimary: Boolean = false,
 ): ActionBarButton = when (type) {
     UpdateActionType.PAUSE_DOWNLOAD,
-    UpdateActionType.PAUSE_INSTALL -> ActionBarButton.Icon(
-        imageVector = Icons.Outlined.Pause,
-        contentDescription = type.title(context),
+    UpdateActionType.PAUSE_INSTALL -> ActionBarButton.Tonal(
+        text = type.title(context),
+        icon = Icons.Outlined.Pause,
         enabled = enabled,
         onClick = { onAction(this) },
     )
 
     UpdateActionType.RESUME_DOWNLOAD,
-    UpdateActionType.RESUME_INSTALL -> ActionBarButton.Icon(
-        imageVector = Icons.Outlined.PlayArrow,
-        contentDescription = type.title(context),
+    UpdateActionType.RESUME_INSTALL -> ActionBarButton.Primary(
+        text = type.title(context),
+        icon = Icons.Outlined.PlayArrow,
+        enabled = enabled,
+        onClick = { onAction(this) },
+    )
+
+    UpdateActionType.CANCEL_DOWNLOAD,
+    UpdateActionType.CANCEL_INSTALL -> ActionBarButton.Outlined(
+        text = type.title(context),
+        icon = Icons.Rounded.Close,
+        enabled = enabled,
+        onClick = { onAction(this) },
+    )
+
+    UpdateActionType.START_DOWNLOAD -> ActionBarButton.Primary(
+        text = type.title(context),
+        icon = Icons.Rounded.CloudDownload,
+        enabled = enabled,
+        onClick = { onAction(this) },
+    )
+
+    UpdateActionType.START_INSTALL -> ActionBarButton.Primary(
+        text = type.title(context),
+        icon = Icons.Rounded.SystemUpdate,
+        enabled = enabled,
+        onClick = { onAction(this) },
+    )
+
+    UpdateActionType.REBOOT -> ActionBarButton.Primary(
+        text = type.title(context),
+        icon = Icons.Rounded.RestartAlt,
+        enabled = enabled,
+        onClick = { onAction(this) },
+    )
+
+    UpdateActionType.OPEN_GUIDE -> ActionBarButton.Primary(
+        text = type.title(context),
+        icon = Icons.AutoMirrored.Rounded.OpenInNew,
+        enabled = enabled,
+        onClick = { onAction(this) },
+    )
+
+    UpdateActionType.DELETE -> ActionBarButton.Primary(
+        text = type.title(context),
+        icon = Icons.Rounded.DeleteOutline,
+        enabled = enabled,
+        onClick = { onAction(this) },
+    )
+
+    UpdateActionType.SHOW_INFO -> ActionBarButton.Tonal(
+        text = type.title(context),
+        icon = Icons.Rounded.Info,
         enabled = enabled,
         onClick = { onAction(this) },
     )

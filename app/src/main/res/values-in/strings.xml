@@ -93,6 +93,8 @@
     <string name="list_security_update">Patch keamanan: <xliff:g id="date" example="Des 2026">%1$s</xliff:g></string>
     <string name="list_full_install">Paket OTA penuh: Image ROM lengkap, aman di atas build sebelumnya</string>
     <string name="list_incremental_install">Pembaruan patch: Cepat &amp; hemat kuota khusus untuk build saat ini</string>
+    <string name="list_ready_to_reboot">Pembaruan selesai dipasang. Mulai ulang perangkat untuk menyelesaikan pembaruan.</string>
+    <string name="installing_update_finished">Pembaruan menunggu mulai ulang</string>
 
     <!-- Donate -->
     <string name="donate_title">Dukung PredatorOS</string>

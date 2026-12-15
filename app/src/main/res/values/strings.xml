@@ -148,6 +148,7 @@
     <string name="list_major_android_upgrade">Major Android upgrade</string>
     <string name="list_full_install">Full OTA package: Complete ROM image, safe over any previous build</string>
     <string name="list_incremental_install">Incremental patch: Fast, compact update tailored to your current build</string>
+    <string name="list_ready_to_reboot">Update installed. Reboot your device to finish applying the update.</string>
     <string name="list_major_upgrade_recovery_install">Major <xliff:g id="brand_name" example="PredatorOS">%1$s</xliff:g> version upgrades must be installed manually. Refer to your device\'s guide to continue.</string>
     <string name="list_downgrade_blocked">This build is older than the installed system and cannot be applied.</string>
     <string name="list_download_progress_newer"><xliff:g id="filesize_without_unit" example="12.2">%1$s</xliff:g> of <xliff:g id="filesize_without_unit" example="310 MB">%2$s</xliff:g></string>

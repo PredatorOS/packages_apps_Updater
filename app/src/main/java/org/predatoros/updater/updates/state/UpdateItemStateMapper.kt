@@ -187,6 +187,7 @@ class UpdateItemStateMapper(
             fileSize = Formatter.formatShortFileSize(context, update.fileSize),
             isIncremental = update.isIncremental,
             isBusy = state.isBusy || state.isFullyDownloaded,
+            isWaitingForReboot = state.phase == UpdateOperationPhase.WAITING_FOR_REBOOT,
             patchSizeLabel = validOptions?.incrementalSize?.let {
                 Formatter.formatShortFileSize(context, it)
             },

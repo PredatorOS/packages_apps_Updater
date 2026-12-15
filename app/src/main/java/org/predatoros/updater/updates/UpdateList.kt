@@ -51,9 +51,9 @@ fun UpdateList(
     // between Patch and Full packages for the same release keeps the card smoothly expanded.
     var toggledKeys by rememberSaveable { mutableStateOf(emptySet<String>()) }
 
-    val activeItems = items.filter { it.progress != null }
+    val activeItems = items.filter { it.progress != null || it.isWaitingForReboot }
     val collapsedVisibleItems =
-        (listOf(items.first()) + activeItems).distinctBy { it.stableKey }
+        (activeItems + listOf(items.first())).distinctBy { it.stableKey }
     val hiddenItemCount = items.size - collapsedVisibleItems.size
     val visibleKeys = if (expanded) {
         items.map { it.stableKey }.toSet()
@@ -72,7 +72,7 @@ fun UpdateList(
 
         items.forEachIndexed { index, item ->
             AnimatedVisibility(visible = item.stableKey in visibleKeys) {
-                val staysExpanded = item.progress != null
+                val staysExpanded = item.progress != null || item.isWaitingForReboot
                 val defaultExpanded = index == 0
                 val itemExpanded = staysExpanded || if (item.stableKey in toggledKeys) {
                     !defaultExpanded

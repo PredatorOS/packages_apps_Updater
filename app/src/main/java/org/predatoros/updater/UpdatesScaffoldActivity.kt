@@ -18,12 +18,14 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -35,8 +37,8 @@ import androidx.compose.material.icons.rounded.History
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MediumTopAppBar
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
@@ -76,11 +78,14 @@ import org.predatoros.updater.ui.SourceChangelogDialog
 import org.predatoros.updater.ui.predatorBackdropBrush
 import org.predatoros.updater.updates.UpdateList
 import org.predatoros.updater.updates.action.AlertDialogState
+import org.predatoros.updater.updates.action.UpdateAction
 import org.predatoros.updater.updates.action.UpdateActionDialog
 import org.predatoros.updater.updates.action.UpdateActionHandler
+import org.predatoros.updater.updates.action.UpdateActionType
 import org.predatoros.updater.updates.state.UpdateItemStateMapper
 import org.predatoros.updater.updatescheck.UpdatesCheck
 import org.predatoros.updater.updatescheck.UpdatesCheckModel
+import org.predatoros.updater.updatescheck.UpdatesCheckUiState
 import org.predatoros.updater.updatescheck.rememberUpdatesCheckUiState
 
 abstract class UpdatesScaffoldActivity : ComponentActivity() {
@@ -155,25 +160,34 @@ private fun UpdatesScaffoldContent(
     onSelectPackageMode: (preferFull: Boolean) -> Unit,
     onControllerStateChanged: () -> Unit,
 ) {
-    val title = getTitleForUpdateStatus(uiState.updates)
+    val context = LocalContext.current
+    val activity = context as UpdatesScaffoldActivity
 
-    val installingUpdate = remember(uiState.updates, updaterController, controllerStateVersion) {
-        val controller = updaterController ?: return@remember null
-        uiState.updates.firstNotNullOfOrNull { update ->
-            controller.getUpdate(update.downloadId)?.takeIf {
-                it.status == UpdateStatus.INSTALLING ||
-                    it.status == UpdateStatus.INSTALLATION_SUSPENDED
-            }
+    val resolvedUpdates = remember(uiState.updates, updaterController, controllerStateVersion) {
+        val controller = updaterController ?: return@remember uiState.updates
+        uiState.updates.map { update ->
+            controller.getUpdate(update.downloadId) ?: update
         }
     }
-    if (installingUpdate != null) {
-        InstallProgressScreen(
-            version = installingUpdate.version,
-            installProgress = installingUpdate.installProgress,
-            isFinalizing = installingUpdate.isFinalizing,
-            modifier = Modifier.fillMaxSize(),
-        )
-        return
+
+    val rebootPendingUpdate = remember(resolvedUpdates, updaterController, controllerStateVersion) {
+        val controller = updaterController
+        resolvedUpdates.firstOrNull { update ->
+            update.status == UpdateStatus.UPDATED_NEED_REBOOT ||
+                (controller?.isWaitingForReboot(update.downloadId) == true)
+        }
+    }
+
+    val installingUpdate = remember(resolvedUpdates, updaterController, controllerStateVersion) {
+        val controller = updaterController ?: return@remember null
+        resolvedUpdates.firstOrNull { update ->
+            val waitingReboot = update.status == UpdateStatus.UPDATED_NEED_REBOOT ||
+                controller.isWaitingForReboot(update.downloadId)
+            !waitingReboot &&
+                (update.status == UpdateStatus.INSTALLING ||
+                    update.status == UpdateStatus.INSTALLATION_SUSPENDED ||
+                    controller.isInstallingUpdate(update.downloadId))
+        }
     }
 
     val actionDialogState = remember { mutableStateOf<AlertDialogState?>(null) }
@@ -182,6 +196,65 @@ private fun UpdatesScaffoldContent(
             dialog = dialog,
             onDismiss = { actionDialogState.value = null },
         )
+    }
+
+    val actionHandler = remember(updaterController) {
+        updaterController?.let { controller ->
+            UpdateActionHandler(
+                activity = activity,
+                updaterController = controller,
+                exportUpdate = { update -> activity.exportUpdate(update) },
+                showDialog = { actionDialogState.value = it },
+            )
+        }
+    }
+
+    val title = getTitleForUpdateStatus(
+        updates = resolvedUpdates,
+        hasRebootPending = rebootPendingUpdate != null,
+    )
+    LaunchedEffect(title) { activity.title = title }
+
+    if (installingUpdate != null) {
+        val isSuspended = installingUpdate.status == UpdateStatus.INSTALLATION_SUSPENDED
+        InstallProgressScreen(
+            version = installingUpdate.version,
+            installProgress = installingUpdate.installProgress,
+            isFinalizing = installingUpdate.isFinalizing,
+            isSuspended = isSuspended,
+            onNavigateBack = { activity.finish() },
+            onPauseClick = if (!isSuspended && !installingUpdate.isFinalizing) {
+                {
+                    actionHandler?.perform(
+                        UpdateAction(UpdateActionType.PAUSE_INSTALL),
+                        installingUpdate,
+                    )
+                    onControllerStateChanged()
+                }
+            } else {
+                null
+            },
+            onResumeClick = if (isSuspended) {
+                {
+                    actionHandler?.perform(
+                        UpdateAction(UpdateActionType.RESUME_INSTALL),
+                        installingUpdate,
+                    )
+                    onControllerStateChanged()
+                }
+            } else {
+                null
+            },
+            onCancelClick = {
+                actionHandler?.perform(
+                    UpdateAction(UpdateActionType.CANCEL_INSTALL),
+                    installingUpdate,
+                )
+                onControllerStateChanged()
+            },
+            modifier = Modifier.fillMaxSize(),
+        )
+        return
     }
 
     var showDonateDialog by remember { mutableStateOf(false) }
@@ -194,11 +267,15 @@ private fun UpdatesScaffoldContent(
         SourceChangelogDialog(onDismiss = { showChangelogDialog = false })
     }
 
-    val context = LocalContext.current
-    val activity = context as UpdatesScaffoldActivity
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
-
-    LaunchedEffect(title) { activity.title = title }
+    val updatesCheckUiState = rememberUpdatesCheckUiState(uiState.updatesCheckModel.state)
+    val wideScreen = isWideScreen()
+    val onRebootClick: (() -> Unit)? = rebootPendingUpdate?.let { pending ->
+        {
+            actionHandler?.perform(UpdateAction(UpdateActionType.REBOOT), pending)
+            onControllerStateChanged()
+        }
+    }
 
     Box(modifier = Modifier.fillMaxSize().background(predatorBackdropBrush())) {
         Scaffold(
@@ -206,7 +283,7 @@ private fun UpdatesScaffoldContent(
             containerColor = Color.Transparent,
             contentWindowInsets = WindowInsets.safeDrawing,
             topBar = {
-                LargeTopAppBar(
+                MediumTopAppBar(
                     title = {
                         Text(
                             text = title,
@@ -235,39 +312,51 @@ private fun UpdatesScaffoldContent(
                             onPreferencesClick = onPreferencesClick,
                         )
                     },
-                    colors = TopAppBarDefaults.largeTopAppBarColors(
+                    colors = TopAppBarDefaults.mediumTopAppBarColors(
                         containerColor = Color.Transparent,
                         scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
                     ),
                     scrollBehavior = scrollBehavior,
                 )
             },
+            bottomBar = {
+                if (!wideScreen) {
+                    UpdatesCheck(
+                        model = uiState.updatesCheckModel,
+                        uiState = updatesCheckUiState,
+                        onCheckClick = onRefreshClick,
+                        hasUpdates = resolvedUpdates.isNotEmpty(),
+                        onRebootClick = onRebootClick,
+                    )
+                }
+            },
         ) { paddingValues ->
-            if (isWideScreen()) {
+            if (wideScreen) {
                 WideUpdatesScaffold(
                     paddingValues = paddingValues,
                     updatesCheckModel = uiState.updatesCheckModel,
-                    updates = uiState.updates,
+                    updatesCheckUiState = updatesCheckUiState,
+                    updates = resolvedUpdates,
                     releaseOptions = uiState.releaseOptions,
                     updaterController = updaterController,
                     controllerStateVersion = controllerStateVersion,
-                    showDialog = { actionDialogState.value = it },
+                    actionHandler = actionHandler,
                     onControllerStateChanged = onControllerStateChanged,
                     onRefreshClick = onRefreshClick,
+                    onRebootClick = onRebootClick,
                     onSelectPackageMode = onSelectPackageMode,
                     onDonateClick = { showDonateDialog = true },
                 )
             } else {
                 UpdatesScaffold(
                     paddingValues = paddingValues,
-                    updatesCheckModel = uiState.updatesCheckModel,
-                    updates = uiState.updates,
+                    updates = resolvedUpdates,
                     releaseOptions = uiState.releaseOptions,
                     updaterController = updaterController,
                     controllerStateVersion = controllerStateVersion,
-                    showDialog = { actionDialogState.value = it },
+                    isUpdatesCheckStatusVisible = updatesCheckUiState.isStatusVisible,
+                    actionHandler = actionHandler,
                     onControllerStateChanged = onControllerStateChanged,
-                    onRefreshClick = onRefreshClick,
                     onSelectPackageMode = onSelectPackageMode,
                     onDonateClick = { showDonateDialog = true },
                 )
@@ -300,18 +389,19 @@ private fun UpdaterOverflowMenu(
 private fun WideUpdatesScaffold(
     paddingValues: PaddingValues,
     updatesCheckModel: UpdatesCheckModel,
+    updatesCheckUiState: UpdatesCheckUiState,
     updates: List<Update>,
     releaseOptions: Map<Long, ReleasePackageOptions>,
     updaterController: UpdaterController?,
     controllerStateVersion: Int,
-    showDialog: (AlertDialogState) -> Unit,
+    actionHandler: UpdateActionHandler?,
     onControllerStateChanged: () -> Unit,
     onRefreshClick: () -> Unit,
+    onRebootClick: (() -> Unit)?,
     onSelectPackageMode: (preferFull: Boolean) -> Unit,
     onDonateClick: () -> Unit,
 ) {
     val layoutDirection = LocalLayoutDirection.current
-    val updatesCheckUiState = rememberUpdatesCheckUiState(updatesCheckModel.state)
 
     Row(
         modifier = Modifier
@@ -341,7 +431,7 @@ private fun WideUpdatesScaffold(
                 updaterController = updaterController,
                 controllerStateVersion = controllerStateVersion,
                 isUpdatesCheckStatusVisible = updatesCheckUiState.isStatusVisible,
-                showDialog = showDialog,
+                actionHandler = actionHandler,
                 onControllerStateChanged = onControllerStateChanged,
                 onSelectPackageMode = onSelectPackageMode,
                 modifier = Modifier
@@ -353,6 +443,9 @@ private fun WideUpdatesScaffold(
                 model = updatesCheckModel,
                 uiState = updatesCheckUiState,
                 onCheckClick = onRefreshClick,
+                hasUpdates = updates.isNotEmpty(),
+                onRebootClick = onRebootClick,
+                applyNavBarPadding = false,
             )
         }
     }
@@ -361,51 +454,70 @@ private fun WideUpdatesScaffold(
 @Composable
 private fun UpdatesScaffold(
     paddingValues: PaddingValues,
-    updatesCheckModel: UpdatesCheckModel,
     updates: List<Update>,
     releaseOptions: Map<Long, ReleasePackageOptions>,
     updaterController: UpdaterController?,
     controllerStateVersion: Int,
-    showDialog: (AlertDialogState) -> Unit,
+    isUpdatesCheckStatusVisible: Boolean,
+    actionHandler: UpdateActionHandler?,
     onControllerStateChanged: () -> Unit,
-    onRefreshClick: () -> Unit,
     onSelectPackageMode: (preferFull: Boolean) -> Unit,
     onDonateClick: () -> Unit,
 ) {
-    val updatesCheckUiState = rememberUpdatesCheckUiState(updatesCheckModel.state)
-
-    Column(
-        Modifier
-            .fillMaxSize()
-            .padding(paddingValues),
-    ) {
-        // At least a screen tall, so the list below the banner can centre its empty state.
-        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+    if (updates.isEmpty()) {
+        // Empty state: DeviceInfoBanner on top with vertically centered zero-state below.
+        // Using Spacer weights instead of weighting the content avoids clipping on small screens.
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(paddingValues),
+        ) {
             Column(
-                Modifier
+                modifier = Modifier
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
                     .heightIn(min = maxHeight),
             ) {
                 DeviceInfoBanner(onDonateClick = onDonateClick)
+                Spacer(Modifier.weight(1f))
                 UpdateListSection(
                     updates = updates,
                     releaseOptions = releaseOptions,
                     updaterController = updaterController,
                     controllerStateVersion = controllerStateVersion,
-                    isUpdatesCheckStatusVisible = updatesCheckUiState.isStatusVisible,
-                    showDialog = showDialog,
+                    isUpdatesCheckStatusVisible = isUpdatesCheckStatusVisible,
+                    actionHandler = actionHandler,
                     onControllerStateChanged = onControllerStateChanged,
                     onSelectPackageMode = onSelectPackageMode,
-                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth(),
                 )
+                Spacer(Modifier.weight(1f))
             }
         }
-        UpdatesCheck(
-            model = updatesCheckModel,
-            uiState = updatesCheckUiState,
-            onCheckClick = onRefreshClick,
-        )
+    } else {
+        // Updates available: place update card(s) first so Download/Install/Reboot actions are
+        // immediately visible above the fold and never clipped by fixed height constraints.
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(paddingValues)
+                .verticalScroll(rememberScrollState()),
+        ) {
+            UpdateListSection(
+                updates = updates,
+                releaseOptions = releaseOptions,
+                updaterController = updaterController,
+                controllerStateVersion = controllerStateVersion,
+                isUpdatesCheckStatusVisible = isUpdatesCheckStatusVisible,
+                actionHandler = actionHandler,
+                onControllerStateChanged = onControllerStateChanged,
+                onSelectPackageMode = onSelectPackageMode,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(4.dp))
+            DeviceInfoBanner(onDonateClick = onDonateClick)
+            Spacer(Modifier.height(12.dp))
+        }
     }
 }
 
@@ -416,13 +528,12 @@ private fun UpdateListSection(
     updaterController: UpdaterController?,
     controllerStateVersion: Int,
     isUpdatesCheckStatusVisible: Boolean,
-    showDialog: (AlertDialogState) -> Unit,
+    actionHandler: UpdateActionHandler?,
     onControllerStateChanged: () -> Unit,
     onSelectPackageMode: (preferFull: Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    val activity = context as UpdatesScaffoldActivity
     val networkMonitor =
         remember { (context.applicationContext as UpdaterApplication).networkMonitor }
     val networkState by networkMonitor.networkState.collectAsState(
@@ -433,6 +544,10 @@ private fun UpdateListSection(
     val streamUpdatesEnabled by userPreferencesRepository.streamUpdatesFlow.collectAsState(
         initial = true,
     )
+
+    if (updaterController == null && updates.isNotEmpty()) {
+        return
+    }
 
     val updateItems = remember(
         updates,
@@ -447,17 +562,6 @@ private fun UpdateListSection(
         updates.map { update ->
             val resolved = controller.getUpdate(update.downloadId) ?: update
             mapper.map(resolved, networkState, releaseOptions[resolved.timestamp])
-        }
-    }
-
-    val actionHandler = remember(updaterController) {
-        updaterController?.let { controller ->
-            UpdateActionHandler(
-                activity = activity,
-                updaterController = controller,
-                exportUpdate = { update -> activity.exportUpdate(update) },
-                showDialog = showDialog,
-            )
         }
     }
 
@@ -485,8 +589,11 @@ private fun isWideScreen(): Boolean {
 }
 
 @Composable
-private fun getTitleForUpdateStatus(updates: List<Update>): String = when {
-    updates.any { it.status == UpdateStatus.UPDATED_NEED_REBOOT } ->
+private fun getTitleForUpdateStatus(
+    updates: List<Update>,
+    hasRebootPending: Boolean,
+): String = when {
+    hasRebootPending || updates.any { it.status == UpdateStatus.UPDATED_NEED_REBOOT } ->
         stringResource(R.string.installing_update_finished)
 
     updates.any { it.status == UpdateStatus.INSTALLATION_FAILED } ->

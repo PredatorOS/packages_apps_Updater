@@ -75,15 +75,9 @@ data class UpdateOperationState(
             val downloadId = update.downloadId
             val status = update.status
             val phase = when {
-                controller.isDownloading(downloadId) -> UpdateOperationPhase.DOWNLOADING
-                status == UpdateStatus.PAUSED -> UpdateOperationPhase.DOWNLOAD_PAUSED
-                status == UpdateStatus.PAUSED_ERROR -> UpdateOperationPhase.DOWNLOAD_ERROR
-
-                controller.isVerifyingUpdate(downloadId) -> UpdateOperationPhase.VERIFYING
-                status == UpdateStatus.VERIFICATION_FAILED -> UpdateOperationPhase.VERIFICATION_FAILED
-                status == UpdateStatus.VERIFIED -> UpdateOperationPhase.VERIFIED
-
-                controller.isWaitingForReboot(downloadId) -> UpdateOperationPhase.WAITING_FOR_REBOOT
+                controller.isWaitingForReboot(downloadId) ||
+                    status == UpdateStatus.UPDATED_NEED_REBOOT ->
+                    UpdateOperationPhase.WAITING_FOR_REBOOT
 
                 controller.isInstallingUpdate(downloadId) ->
                     when {
@@ -95,6 +89,14 @@ data class UpdateOperationState(
 
                 status == UpdateStatus.INSTALLATION_SUSPENDED -> UpdateOperationPhase.INSTALLATION_SUSPENDED
                 status == UpdateStatus.INSTALLATION_FAILED -> UpdateOperationPhase.INSTALLATION_FAILED
+
+                controller.isDownloading(downloadId) -> UpdateOperationPhase.DOWNLOADING
+                status == UpdateStatus.PAUSED -> UpdateOperationPhase.DOWNLOAD_PAUSED
+                status == UpdateStatus.PAUSED_ERROR -> UpdateOperationPhase.DOWNLOAD_ERROR
+
+                controller.isVerifyingUpdate(downloadId) -> UpdateOperationPhase.VERIFYING
+                status == UpdateStatus.VERIFICATION_FAILED -> UpdateOperationPhase.VERIFICATION_FAILED
+                status == UpdateStatus.VERIFIED -> UpdateOperationPhase.VERIFIED
 
                 else -> UpdateOperationPhase.IDLE
             }

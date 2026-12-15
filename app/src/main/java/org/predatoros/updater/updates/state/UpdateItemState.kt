@@ -21,6 +21,7 @@ data class UpdateItemState(
     val fileSize: String,
     val isIncremental: Boolean = false,
     val isBusy: Boolean = false,
+    val isWaitingForReboot: Boolean = false,
     val patchSizeLabel: String? = null,
     val fullSizeLabel: String? = null,
     val androidUpdateInfo: String,

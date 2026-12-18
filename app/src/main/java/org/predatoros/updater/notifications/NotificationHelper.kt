@@ -1,5 +1,6 @@
 /*
  * SPDX-FileCopyrightText: The LineageOS Project
+ * SPDX-FileCopyrightText: 2026 The PredatorOS Project
  * SPDX-License-Identifier: Apache-2.0
  */
 
@@ -26,30 +27,54 @@ class NotificationHelper(context: Context) {
         context.getSystemService() ?: throw IllegalStateException()
 
     fun setUpNotificationChannels() {
-        // Remove the legacy IMPORTANCE_LOW channel so dirty-flashed devices get IMPORTANCE_DEFAULT.
+        // Delete legacy low-importance channels so dirty-flashed devices get lockscreen-visible
+        // channels (Android hides IMPORTANCE_LOW notifications on the lockscreen by default).
         notificationManager.deleteNotificationChannel(LEGACY_CHANNEL_NEW_UPDATES)
+        notificationManager.deleteNotificationChannel(LEGACY_CHANNEL_NEW_UPDATES_V2)
+        notificationManager.deleteNotificationChannel(LEGACY_CHANNEL_ONGOING)
+
+        val ongoingChannel = NotificationChannel(
+            CHANNEL_ONGOING,
+            appContext.getString(R.string.ongoing_channel_title),
+            NotificationManager.IMPORTANCE_DEFAULT,
+        ).apply {
+            setSound(null, null)
+            enableVibration(false)
+            setShowBadge(false)
+            lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+        }
+
+        val exportChannel = NotificationChannel(
+            CHANNEL_EXPORT,
+            appContext.getString(R.string.export_channel_title),
+            NotificationManager.IMPORTANCE_LOW,
+        ).apply {
+            lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+        }
+
+        val newUpdatesChannel = NotificationChannel(
+            CHANNEL_NEW_UPDATES,
+            appContext.getString(R.string.new_updates_channel_title),
+            NotificationManager.IMPORTANCE_HIGH,
+        ).apply {
+            enableVibration(true)
+            lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+        }
+
+        val installErrorChannel = NotificationChannel(
+            CHANNEL_INSTALL_ERROR,
+            appContext.getString(R.string.update_failed_channel_title),
+            NotificationManager.IMPORTANCE_HIGH,
+        ).apply {
+            lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+        }
+
         notificationManager.createNotificationChannels(
             listOf(
-                NotificationChannel(
-                    CHANNEL_ONGOING,
-                    appContext.getString(R.string.ongoing_channel_title),
-                    NotificationManager.IMPORTANCE_LOW,
-                ),
-                NotificationChannel(
-                    CHANNEL_EXPORT,
-                    appContext.getString(R.string.export_channel_title),
-                    NotificationManager.IMPORTANCE_LOW,
-                ),
-                NotificationChannel(
-                    CHANNEL_NEW_UPDATES,
-                    appContext.getString(R.string.new_updates_channel_title),
-                    NotificationManager.IMPORTANCE_DEFAULT,
-                ),
-                NotificationChannel(
-                    CHANNEL_INSTALL_ERROR,
-                    appContext.getString(R.string.update_failed_channel_title),
-                    NotificationManager.IMPORTANCE_DEFAULT,
-                ),
+                ongoingChannel,
+                exportChannel,
+                newUpdatesChannel,
+                installErrorChannel,
             )
         )
     }
@@ -79,7 +104,6 @@ class NotificationHelper(context: Context) {
 
         val notification = Notification.Builder(appContext, CHANNEL_NEW_UPDATES)
             .setAutoCancel(true)
-            .setOnlyAlertOnce(true)
             .setCategory(Notification.CATEGORY_SYSTEM)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setContentIntent(intent)
@@ -130,8 +154,10 @@ class NotificationHelper(context: Context) {
         const val CHANNEL_EXPORT = "export_notification_channel"
         private const val CHANNEL_INSTALL_ERROR = "install_error_notification_channel"
         private const val LEGACY_CHANNEL_NEW_UPDATES = "new_updates_notification_channel"
-        private const val CHANNEL_NEW_UPDATES = "new_updates_notification_channel_v2"
-        const val CHANNEL_ONGOING = "ongoing_notification_channel"
+        private const val LEGACY_CHANNEL_NEW_UPDATES_V2 = "new_updates_notification_channel_v2"
+        private const val CHANNEL_NEW_UPDATES = "new_updates_notification_channel_v3"
+        private const val LEGACY_CHANNEL_ONGOING = "ongoing_notification_channel"
+        const val CHANNEL_ONGOING = "ongoing_notification_channel_v2"
 
         private const val ID_EXPORT = 16
         private const val ID_INSTALL_ERROR = 0

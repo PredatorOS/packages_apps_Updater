@@ -37,6 +37,14 @@ class NetworkMonitor(context: Context, coroutineScope: CoroutineScope) {
             ?.let { NetworkState(it) }
             ?: defaultNetworkState
 
+    /**
+     * Checks whether an active network advertises internet capability without requiring
+     * NET_CAPABILITY_VALIDATED, which can lag briefly during a Doze wakeup while the screen is off.
+     */
+    val hasInternetCapability: Boolean
+        get() = connectivityManager.getNetworkCapabilities(connectivityManager.activeNetwork)
+            ?.hasCapability(NET_CAPABILITY_INTERNET) == true
+
     val networkState: SharedFlow<NetworkState> = callbackFlow {
         val networkCallback = object : ConnectivityManager.NetworkCallback() {
             override fun onCapabilitiesChanged(

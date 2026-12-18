@@ -94,7 +94,12 @@ class UpdatesRepository(
      * @throws SerializationException if the response cannot be parsed.
      */
     suspend fun fetchUpdates(notifyNew: Boolean = true): Long? {
-        if (!networkMonitor.currentNetworkState.isOnline) return null
+        val online = if (notifyNew) {
+            networkMonitor.hasInternetCapability
+        } else {
+            networkMonitor.currentNetworkState.isOnline
+        }
+        if (!online) return null
 
         val rawFeed = withContext(Dispatchers.IO) {
             networkDataSource.fetchUpdates()

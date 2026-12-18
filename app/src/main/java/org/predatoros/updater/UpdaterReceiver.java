@@ -22,6 +22,8 @@ public class UpdaterReceiver extends BroadcastReceiver {
 
     public static final String ACTION_INSTALL_REBOOT =
             "org.predatoros.updater.action.INSTALL_REBOOT";
+    public static final String ACTION_BACKGROUND_CHECK =
+            "org.predatoros.updater.action.BACKGROUND_CHECK";
 
     private static boolean isUpdateSuccessful(Context context) {
         SharedPreferences preferences = PreferenceManager.getDefaultSharedPreferences(context);
@@ -39,6 +41,9 @@ public class UpdaterReceiver extends BroadcastReceiver {
         if (ACTION_INSTALL_REBOOT.equals(intent.getAction())) {
             PowerManager pm = context.getSystemService(PowerManager.class);
             pm.reboot(null);
+        } else if (ACTION_BACKGROUND_CHECK.equals(intent.getAction())) {
+            PendingResult pendingResult = goAsync();
+            UpdatesCheckWorker.runDirectBackgroundCheck(context, pendingResult::finish);
         } else if (Intent.ACTION_BOOT_COMPLETED.equals(intent.getAction())) {
             Utils.removeUncryptFiles(Utils.getDownloadPath(context));
 

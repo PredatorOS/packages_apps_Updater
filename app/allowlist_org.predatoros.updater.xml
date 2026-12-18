@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     Copyright (C) 2026 The PredatorOS Project
+     SPDX-License-Identifier: Apache-2.0
+-->
+<config>
+    <!-- Allow background OTA update checks and active downloads during Doze / Power Save -->
+    <allow-in-power-save package="org.predatoros.updater" />
+    <allow-in-data-usage-save package="org.predatoros.updater" />
+</config>

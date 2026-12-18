@@ -91,8 +91,17 @@ android_app {
     },
 
     required: [
-        "default-permissions_org.predatoros.updater"
+        "allowlist_org.predatoros.updater",
+        "default-permissions_org.predatoros.updater",
     ],
+}
+
+prebuilt_etc {
+    name: "allowlist_org.predatoros.updater",
+    system_ext_specific: true,
+    sub_dir: "sysconfig",
+    src: "allowlist_org.predatoros.updater.xml",
+    filename_from_src: true,
 }
 
 prebuilt_etc {

@@ -48,6 +48,8 @@ class AppStateRepository(context: Context) {
             ?: DeviceInfoUtils.buildDateTimestamp.seconds.inWholeMilliseconds
     }
 
+    suspend fun getLastCheckedTimestamp(): Long = lastCheckedTimestampFlow.first()
+
     suspend fun setLastCheckedTimestamp(timestamp: Long) {
         appState.edit { preferences ->
             preferences[AppStatePreferencesKeys.LAST_CHECKED_TIMESTAMP] = timestamp

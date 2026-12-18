@@ -1,12 +1,17 @@
 /*
  * SPDX-FileCopyrightText: The LineageOS Project
- * SPDX-FileCopyrightText: The PredatorOS Project
+ * SPDX-FileCopyrightText: 2026 The PredatorOS Project
  * SPDX-License-Identifier: Apache-2.0
  */
 
 package org.predatoros.updater.updatescheck
 
+import android.app.AlarmManager
+import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
+import android.os.PowerManager
+import android.os.SystemClock
 import android.util.Log
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
@@ -23,6 +28,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import org.predatoros.updater.UpdaterApplication
+import org.predatoros.updater.UpdaterReceiver
 import org.predatoros.updater.data.CheckInterval
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
@@ -38,26 +44,31 @@ class UpdatesCheckWorker(
         val periodicEnabled = prefs.getPeriodicCheckEnabled()
         val interval = prefs.getCheckInterval()
 
-        return try {
-            val fetchedAt = application.updatesRepository.fetchUpdates(notifyNew = true)
-            if (fetchedAt != null) {
-                application.appStateRepository.setLastCheckedTimestamp(fetchedAt)
-                Result.success()
-            } else if (interval.isShortInterval) {
-                Result.success()
-            } else {
-                Result.retry()
-            }
-        } catch (e: Exception) {
-            Log.e(TAG, "Update check failed", e)
-            if (interval.isShortInterval) Result.success() else Result.retry()
-        } finally {
-            if (periodicEnabled && interval.isShortInterval) {
-                enqueueShortIntervalCheck(
-                    context = applicationContext,
-                    interval = interval,
-                    policy = ExistingWorkPolicy.REPLACE,
-                )
+        return withShortWakeLock(applicationContext) {
+            try {
+                val fetchedAt = application.updatesRepository.fetchUpdates(notifyNew = true)
+                if (fetchedAt != null) {
+                    application.appStateRepository.setLastCheckedTimestamp(fetchedAt)
+                    Result.success()
+                } else if (interval.isShortInterval) {
+                    Result.success()
+                } else {
+                    Result.retry()
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "Update check failed", e)
+                if (interval.isShortInterval) Result.success() else Result.retry()
+            } finally {
+                if (periodicEnabled) {
+                    scheduleIdleAlarm(applicationContext, interval)
+                    if (interval.isShortInterval) {
+                        enqueueShortIntervalCheck(
+                            context = applicationContext,
+                            interval = interval,
+                            policy = ExistingWorkPolicy.REPLACE,
+                        )
+                    }
+                }
             }
         }
     }
@@ -70,15 +81,64 @@ class UpdatesCheckWorker(
         private const val WORK_NAME_PERIODIC = "update_check_periodic"
         private const val WORK_NAME_SHORT_INTERVAL = "update_check_short_interval"
 
+        private const val ALARM_REQUEST_CODE = 7102
+        private const val WAKELOCK_TAG = "PredatorUpdater:CheckWakeLock"
+        private const val WAKELOCK_TIMEOUT_MS = 30_000L
+
         private val networkConstraints = Constraints.Builder()
             .setRequiredNetworkType(NetworkType.CONNECTED)
             .build()
+
+        private suspend fun <T> withShortWakeLock(context: Context, block: suspend () -> T): T {
+            val pm = context.getSystemService(PowerManager::class.java)
+            val wl = pm?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, WAKELOCK_TAG)?.apply {
+                setReferenceCounted(false)
+            }
+            runCatching { wl?.acquire(WAKELOCK_TIMEOUT_MS) }
+            return try {
+                block()
+            } finally {
+                runCatching {
+                    if (wl?.isHeld == true) wl.release()
+                }
+            }
+        }
+
+        private fun idleAlarmIntent(context: Context): PendingIntent {
+            val intent = Intent(context.applicationContext, UpdaterReceiver::class.java).apply {
+                action = UpdaterReceiver.ACTION_BACKGROUND_CHECK
+            }
+            return PendingIntent.getBroadcast(
+                context.applicationContext,
+                ALARM_REQUEST_CODE,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+        }
+
+        private fun scheduleIdleAlarm(context: Context, interval: CheckInterval) {
+            val am = context.getSystemService(AlarmManager::class.java) ?: return
+            val delayMs = interval.duration.inWholeMilliseconds.coerceAtLeast(60_000L)
+            val triggerAt = SystemClock.elapsedRealtime() + delayMs
+            am.setAndAllowWhileIdle(
+                AlarmManager.ELAPSED_REALTIME_WAKEUP,
+                triggerAt,
+                idleAlarmIntent(context),
+            )
+            Log.d(TAG, "Scheduled Doze-safe idle alarm in ${interval.duration}")
+        }
+
+        private fun cancelIdleAlarm(context: Context) {
+            val am = context.getSystemService(AlarmManager::class.java) ?: return
+            am.cancel(idleAlarmIntent(context))
+        }
 
         @JvmStatic
         fun cancelPeriodicCheck(context: Context) {
             val wm = WorkManager.getInstance(context)
             wm.cancelUniqueWork(WORK_NAME_PERIODIC)
             wm.cancelUniqueWork(WORK_NAME_SHORT_INTERVAL)
+            cancelIdleAlarm(context)
         }
 
         @JvmStatic
@@ -90,6 +150,52 @@ class UpdatesCheckWorker(
                     .setConstraints(networkConstraints)
                     .build(),
             )
+        }
+
+        /**
+         * Triggered by the Doze-safe AlarmManager wakeup while the screen may be off or locked.
+         * Acquires a brief WakeLock, fetches the small OTA JSON directly, posts a lockscreen
+         * notification if a new build is available, and schedules the next idle alarm.
+         */
+        @JvmStatic
+        fun runDirectBackgroundCheck(context: Context, onComplete: Runnable?) {
+            val appContext = context.applicationContext
+            CoroutineScope(Dispatchers.IO + SupervisorJob()).launch {
+                withShortWakeLock(appContext) {
+                    try {
+                        val app = appContext as UpdaterApplication
+                        val prefs = app.userPreferencesRepository
+                        if (!prefs.getPeriodicCheckEnabled()) {
+                            cancelPeriodicCheck(appContext)
+                            return@withShortWakeLock
+                        }
+                        val interval = prefs.getCheckInterval()
+                        val minGapMs = (interval.duration.inWholeMilliseconds / 2L)
+                            .coerceAtMost(60_000L)
+                        val lastChecked = app.appStateRepository.getLastCheckedTimestamp()
+                        if (System.currentTimeMillis() - lastChecked >= minGapMs) {
+                            val fetchedAt = app.updatesRepository.fetchUpdates(notifyNew = true)
+                            if (fetchedAt != null) {
+                                app.appStateRepository.setLastCheckedTimestamp(fetchedAt)
+                            }
+                        }
+                        scheduleIdleAlarm(appContext, interval)
+                    } catch (e: Exception) {
+                        Log.e(TAG, "Direct background update check failed", e)
+                        runCatching {
+                            val app = appContext as UpdaterApplication
+                            if (app.userPreferencesRepository.getPeriodicCheckEnabled()) {
+                                scheduleIdleAlarm(
+                                    appContext,
+                                    app.userPreferencesRepository.getCheckInterval(),
+                                )
+                            }
+                        }
+                    } finally {
+                        onComplete?.run()
+                    }
+                }
+            }
         }
 
         @JvmStatic
@@ -165,6 +271,7 @@ class UpdatesCheckWorker(
             replaceShortInterval: Boolean,
         ) {
             val wm = WorkManager.getInstance(context)
+            scheduleIdleAlarm(context, interval)
             if (interval.isShortInterval) {
                 wm.cancelUniqueWork(WORK_NAME_PERIODIC)
                 enqueueShortIntervalCheck(

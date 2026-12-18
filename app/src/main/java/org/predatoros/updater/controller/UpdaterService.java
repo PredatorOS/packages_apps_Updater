@@ -15,6 +15,7 @@ import android.content.pm.ServiceInfo;
 import android.os.Binder;
 import android.os.Bundle;
 import android.os.IBinder;
+import android.os.PowerManager;
 import android.os.ServiceSpecificException;
 import android.text.format.Formatter;
 import android.util.Log;
@@ -58,9 +59,12 @@ public class UpdaterService extends Service {
     public static final int DOWNLOAD_CANCEL = 2;
 
     private static final int NOTIFICATION_ID = 10;
+    private static final String WAKELOCK_TAG = "PredatorUpdater:TransferWakeLock";
+    private static final long WAKELOCK_TIMEOUT_MS = 3L * 60L * 60L * 1000L; // 3 hours
 
     private final IBinder mBinder = new LocalBinder();
     private boolean mHasClients;
+    private PowerManager.WakeLock mWakeLock;
 
     private BroadcastReceiver mBroadcastReceiver;
     private NotificationCompat.Builder mNotificationBuilder;
@@ -83,6 +87,11 @@ public class UpdaterService extends Service {
                 NotificationHelper.CHANNEL_ONGOING);
         mNotificationBuilder.setSmallIcon(R.drawable.ic_notification);
         mNotificationBuilder.setShowWhen(false);
+        mNotificationBuilder.setOnlyAlertOnce(true);
+        mNotificationBuilder.setCategory(NotificationCompat.CATEGORY_PROGRESS);
+        mNotificationBuilder.setVisibility(NotificationCompat.VISIBILITY_PUBLIC);
+        mNotificationBuilder.setForegroundServiceBehavior(
+                NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE);
         mNotificationStyle = new NotificationCompat.BigTextStyle();
         mNotificationBuilder.setStyle(mNotificationStyle);
 
@@ -132,8 +141,36 @@ public class UpdaterService extends Service {
 
     @Override
     public void onDestroy() {
+        releaseWakeLock();
         unregisterReceiver(mBroadcastReceiver);
         super.onDestroy();
+    }
+
+    private void acquireWakeLock() {
+        try {
+            if (mWakeLock == null) {
+                PowerManager pm = getSystemService(PowerManager.class);
+                if (pm != null) {
+                    mWakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, WAKELOCK_TAG);
+                    mWakeLock.setReferenceCounted(false);
+                }
+            }
+            if (mWakeLock != null && !mWakeLock.isHeld()) {
+                mWakeLock.acquire(WAKELOCK_TIMEOUT_MS);
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "Failed to acquire WakeLock", t);
+        }
+    }
+
+    private void releaseWakeLock() {
+        try {
+            if (mWakeLock != null && mWakeLock.isHeld()) {
+                mWakeLock.release();
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "Failed to release WakeLock", t);
+        }
     }
 
     public class LocalBinder extends Binder {
@@ -262,6 +299,7 @@ public class UpdaterService extends Service {
     private void handleUpdateStatusChange(Update update) {
         switch (update.getStatus()) {
             case DELETED: {
+                releaseWakeLock();
                 stopForeground(STOP_FOREGROUND_DETACH);
                 mNotificationBuilder.setOngoing(false);
                 mNotificationManager.cancel(NOTIFICATION_ID);
@@ -269,6 +307,7 @@ public class UpdaterService extends Service {
                 break;
             }
             case STARTING: {
+                acquireWakeLock();
                 mNotificationBuilder.mActions.clear();
                 mNotificationBuilder.setProgress(0, 0, true);
                 mNotificationStyle.setSummaryText(null);
@@ -285,6 +324,7 @@ public class UpdaterService extends Service {
                 break;
             }
             case DOWNLOADING: {
+                acquireWakeLock();
                 String text = getString(R.string.downloading_notification);
                 mNotificationStyle.bigText(text);
                 mNotificationBuilder.setStyle(mNotificationStyle);
@@ -302,6 +342,7 @@ public class UpdaterService extends Service {
                 break;
             }
             case PAUSED: {
+                releaseWakeLock();
                 stopForeground(STOP_FOREGROUND_DETACH);
                 // In case we pause before the first progress update
                 mNotificationBuilder.setProgress(100, update.getProgress(), false);
@@ -324,6 +365,7 @@ public class UpdaterService extends Service {
                 break;
             }
             case PAUSED_ERROR: {
+                releaseWakeLock();
                 stopForeground(STOP_FOREGROUND_DETACH);
                 int progress = update.getProgress();
                 // In case we pause before the first progress update
@@ -347,6 +389,7 @@ public class UpdaterService extends Service {
                 break;
             }
             case VERIFYING: {
+                acquireWakeLock();
                 mNotificationBuilder.setProgress(0, 0, true);
                 mNotificationStyle.setSummaryText(null);
                 mNotificationBuilder.setStyle(mNotificationStyle);
@@ -359,6 +402,7 @@ public class UpdaterService extends Service {
                 break;
             }
             case VERIFIED: {
+                releaseWakeLock();
                 stopForeground(STOP_FOREGROUND_DETACH);
                 mNotificationBuilder.mActions.clear();
                 mNotificationBuilder.setStyle(null);
@@ -374,6 +418,7 @@ public class UpdaterService extends Service {
                 break;
             }
             case VERIFICATION_FAILED: {
+                releaseWakeLock();
                 stopForeground(STOP_FOREGROUND_DETACH);
                 mNotificationBuilder.mActions.clear();
                 mNotificationBuilder.setStyle(null);
@@ -389,6 +434,7 @@ public class UpdaterService extends Service {
                 break;
             }
             case INSTALLING: {
+                acquireWakeLock();
                 mNotificationBuilder.mActions.clear();
                 mNotificationBuilder.setStyle(mNotificationStyle);
                 mNotificationBuilder.setSmallIcon(R.drawable.ic_notification);
@@ -407,6 +453,7 @@ public class UpdaterService extends Service {
                 break;
             }
             case UPDATED_NEED_REBOOT: {
+                releaseWakeLock();
                 stopForeground(STOP_FOREGROUND_DETACH);
                 mNotificationBuilder.mActions.clear();
                 mNotificationBuilder.setStyle(null);
@@ -426,6 +473,7 @@ public class UpdaterService extends Service {
                 break;
             }
             case INSTALLATION_FAILED: {
+                releaseWakeLock();
                 stopForeground(STOP_FOREGROUND_DETACH);
                 mNotificationBuilder.setStyle(null);
                 mNotificationBuilder.setSmallIcon(android.R.drawable.stat_sys_warning);
@@ -440,11 +488,13 @@ public class UpdaterService extends Service {
                 break;
             }
             case INSTALLATION_CANCELLED: {
+                releaseWakeLock();
                 stopForeground(true);
                 tryStopSelf();
                 break;
             }
             case INSTALLATION_SUSPENDED: {
+                releaseWakeLock();
                 stopForeground(STOP_FOREGROUND_DETACH);
                 // In case we pause before the first progress update
                 mNotificationBuilder.setProgress(100, update.getProgress(), false);

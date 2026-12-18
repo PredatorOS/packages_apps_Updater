@@ -55,13 +55,15 @@
 
         <service
             android:name=".controller.UpdaterService"
-            android:foregroundServiceType="specialUse">
+            android:foregroundServiceType="specialUse"
+            android:stopWithTask="false">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="updater"/>
         </service>
         <service
             android:name=".ExportUpdateService"
-            android:foregroundServiceType="specialUse">
+            android:foregroundServiceType="specialUse"
+            android:stopWithTask="false">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="updater"/>
         </service>
@@ -69,6 +71,7 @@
         <receiver android:name=".UpdaterReceiver" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                <action android:name="org.predatoros.updater.action.BACKGROUND_CHECK"/>
             </intent-filter>
         </receiver>
     </application>
